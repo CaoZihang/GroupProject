@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>贪吃黏菌 · 规则原型</title>
+<style>
+  :root { --blue: #2f7bff; --ink: #2a2618; --panel: rgba(255,253,246,0.88); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfc9b9; color: var(--ink);
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; touch-action: none; }
+  .hidden { display: none !important; }
+  .panel { position: fixed; background: var(--panel); border-radius: 14px; box-shadow: 0 6px 24px rgba(70,55,20,0.18); }
+
+  /* 左侧排名 */
+  #rank { left: 18px; top: 18px; width: 204px; padding: 10px 12px 8px; }
+  #rank h4, #side h4 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: rgba(42,38,24,0.55); letter-spacing: 1px; }
+  .row { display: grid; grid-template-columns: 16px 12px 1fr auto; column-gap: 6px; align-items: center; padding: 5px 6px; border-radius: 8px; font-size: 13px; }
+  .row.me { background: rgba(47,123,255,0.12); outline: 1.5px solid rgba(47,123,255,0.55); }
+  .row.dead { opacity: 0.45; }
+  .row .no { font-weight: 700; color: rgba(42,38,24,0.6); }
+  .row .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(42,38,24,0.35); }
+  .row .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .ms { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .row .bar { grid-column: 1 / -1; height: 4px; margin-top: 4px; border-radius: 2px; background: rgba(42,38,24,0.1); overflow: hidden; }
+  .row .bar i { display: block; height: 100%; border-radius: 2px; }
+
+  /* 上方倒计时 */
+  #timer { left: 50%; top: 14px; transform: translateX(-50%); padding: 4px 20px; font-size: 30px; font-weight: 700;
+    font-variant-numeric: tabular-nums; min-width: 46px; text-align: center; }
+
+  /* 右侧菌株与技能 */
+  #side { right: 18px; top: 18px; width: 190px; padding: 14px; text-align: center; }
+  #strainName { font-size: 20px; font-weight: 700; }
+  #strainTag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 9px; font-size: 12px; background: rgba(42,38,24,0.1); }
+  #skillBtn { position: relative; width: 88px; height: 88px; margin: 14px auto 8px; border-radius: 50%; border: 3px solid var(--blue);
+    background: #fffdf6; cursor: pointer; font-size: 38px; line-height: 1; padding: 0; overflow: hidden; }
+  #skillBtn .cd { position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+    background: conic-gradient(rgba(42,38,24,0.42) calc(var(--p, 0) * 1turn), transparent 0); }
+  #skillBtn .sec { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 26px; font-weight: 700; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,0.7); pointer-events: none; }
+  #skillName { font-size: 15px; font-weight: 700; }
+  #skillDesc { font-size: 12px; color: rgba(42,38,24,0.7); margin-top: 2px; }
+  #passive { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(42,38,24,0.12); font-size: 12px; color: rgba(42,38,24,0.75); }
+  #keys { margin-top: 10px; font-size: 12px; color: rgba(42,38,24,0.55); line-height: 1.7; }
+
+  /* 盖在画面上的整屏面板 */
+  .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(244,239,224,0.74); backdrop-filter: blur(3px); }
+  .overlay h1 { margin: 0 0 6px; font-size: 40px; letter-spacing: 4px; }
+  .overlay p.sub { margin: 0 0 26px; font-size: 15px; color: rgba(42,38,24,0.7); }
+  .cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+  .card { width: 226px; padding: 18px 18px 16px; border-radius: 16px; background: #fffdf6; cursor: pointer;
+    border: 3px solid transparent; box-shadow: 0 6px 24px rgba(70,55,20,0.18); transition: transform 0.12s, border-color 0.12s; }
+  .card:hover { border-color: var(--blue); transform: translateY(-4px); }
+  .card .sw { width: 54px; height: 54px; border-radius: 50%; margin: 0 auto 10px; border: 2px solid rgba(42,38,24,0.25); }
+  .card h2 { margin: 0; font-size: 22px; text-align: center; }
+  .card h2 small { font-size: 12px; padding: 1px 8px; border-radius: 9px; background: rgba(42,38,24,0.1); margin-left: 6px; vertical-align: middle; }
+  .card dl { margin: 12px 0 0; font-size: 13px; line-height: 1.6; }
+  .card dt { font-weight: 700; color: rgba(42,38,24,0.6); float: left; clear: left; width: 38px; }
+  .card dd { margin: 0 0 4px 44px; }
+  .card .key { margin-top: 10px; text-align: center; font-size: 12px; color: rgba(42,38,24,0.5); }
+  .box { min-width: 380px; padding: 24px 30px; border-radius: 18px; background: #fffdf6; text-align: center;
+    box-shadow: 0 10px 40px rgba(70,55,20,0.25); }
+  .box table { width: 100%; border-collapse: collapse; margin: 14px 0 18px; font-size: 15px; }
+  .box td { padding: 6px 10px; text-align: left; border-bottom: 1px solid rgba(42,38,24,0.1); }
+  .box tr.me td { background: rgba(47,123,255,0.12); font-weight: 700; }
+  .box tr.dead td { color: rgba(42,38,24,0.45); }
+  .btn { padding: 10px 26px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .btn:hover { filter: brightness(1.08); }
+  #pause .box { font-size: 20px; font-weight: 700; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="rank" class="panel hidden"><h4>排名</h4><div id="rankRows"></div></div>
+<div id="timer" class="panel hidden">90</div>
+<div id="side" class="panel hidden">
+  <h4>你的菌株</h4>
+  <div><span id="strainName"></span><span id="strainTag"></span></div>
+  <button id="skillBtn" type="button" aria-label="放技能"><span class="cd"></span><span class="sec" id="skillSec"></span><span id="skillIco"></span></button>
+  <div id="skillName"></div>
+  <div id="skillDesc"></div>
+  <div id="passive"></div>
+  <div id="keys">移动鼠标：跟随<br>空格 / 左键：技能<br>Esc：暂停</div>
+</div>
+
+<div id="start" class="overlay">
+  <h1>贪吃黏菌</h1>
+  <p class="sub">吃燕麦碎长大，咬比自己小的，躲比自己大的。90 秒后质量最大的一只获胜。</p>
+  <div class="cards" id="cards"></div>
+  <p class="sub" style="margin-top:22px">选一种菌株开始（点击卡片，或按 1 / 2 / 3）</p>
+</div>
+
+<div id="pause" class="overlay hidden"><div class="box">已暂停<br><span style="font-size:13px;font-weight:400;color:rgba(42,38,24,0.6)">按 Esc 继续</span></div></div>
+
+<div id="end" class="overlay hidden">
+  <div class="box">
+    <h1 id="endTitle" style="font-size:32px;letter-spacing:2px"></h1>
+    <p class="sub" id="endSub" style="margin:6px 0 0"></p>
+    <table id="endTable"></table>
+    <button class="btn" id="again" type="button">再来一局</button>
+    <p class="sub" style="margin:12px 0 0;font-size:12px">或按 Enter</p>
+  </div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/body.js"></script>
+<script src="js/world.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
