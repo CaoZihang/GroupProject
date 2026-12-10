@@ -107,7 +107,8 @@ const STRAINS = [
     name: "煤绒菌",
     tag: "壮",
     icon: "💥",
-    speedMul: 0.9,
+    speedMul: 1.0,
+    foodMul: 1.1, // 被动：吃燕麦碎堆里的燕麦碎多长 10%（出局、震落掉出来的碎块不算）
     omega: 17,
     zeta: 0.6,
     trailLife: 4.5,
@@ -116,7 +117,7 @@ const STRAINS = [
       desc: "震落比自己大、但不超过 1.5 倍的黏菌三成质量",
       cd: 12,
     },
-    passive: "移动慢 10%",
+    passive: "吃燕麦碎多长 10%",
     play: "以小博大",
     pal: {
       core: "#55555f",

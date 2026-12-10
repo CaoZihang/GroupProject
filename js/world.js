@@ -132,16 +132,18 @@ function scatter(w, x, y, mass, n, spread) {
 }
 
 function eat(w, s) {
-  const take = (c) => {
+  const mul = s.strain.foodMul || 1; // 被动：吃通常的食物多长（只对燕麦碎堆生效）
+  const take = (c, gain) => {
     if ((c.x - s.x) ** 2 + (c.y - s.y) ** 2 < (s.r + c.size * 0.5) ** 2) {
-      s.mass += c.mass;
+      s.mass += gain;
       s.pulse = Math.max(s.pulse, 0.3);
       return true;
     }
     return false;
   };
-  for (const p of w.piles) p.crumbs = p.crumbs.filter((c) => !take(c));
-  w.crumbs = w.crumbs.filter((c) => !take(c));
+  for (const p of w.piles)
+    p.crumbs = p.crumbs.filter((c) => !take(c, c.mass * mul));
+  w.crumbs = w.crumbs.filter((c) => !take(c, c.mass));
   for (let i = w.piles.length - 1; i >= 0; i--) {
     if (w.piles[i].crumbs.length === 0) {
       w.piles.splice(i, 1);
