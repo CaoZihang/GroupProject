@@ -33,7 +33,7 @@ const me = () => W.slimes[0];
 
 // ---------- 开局：三张菌株卡片 ----------
 el.cards.innerHTML = STRAINS.map(
-  (s, i) => `
+  (s) => `
   <div class="card" data-key="${s.key}">
     <div class="sw" style="background: radial-gradient(circle at 35% 35%, ${s.pal.core}, ${s.pal.mid} 55%, ${s.pal.edge})"></div>
     <h2>${s.name}<small>${s.tag}</small></h2>
@@ -42,7 +42,6 @@ el.cards.innerHTML = STRAINS.map(
       <dt>被动</dt><dd>${s.passive}</dd>
       <dt>打法</dt><dd>${s.play}</dd>
     </dl>
-    <div class="key">点击，或按 ${i + 1}</div>
   </div>`,
 ).join("");
 el.cards
@@ -79,6 +78,7 @@ function toStart() {
   el.pause.classList.add("hidden");
   el.end.classList.add("hidden");
   el.start.classList.remove("hidden");
+  canvas.focus(); // 让键盘事件落到页面上（嵌在别的页面里时尤其需要）
 }
 
 // ---------- 结算 ----------
@@ -142,6 +142,7 @@ window.addEventListener("pointermove", (e) => {
   mouse.has = true;
 });
 canvas.addEventListener("pointerdown", (e) => {
+  canvas.focus();
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   mouse.has = true;
@@ -156,8 +157,11 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Space") {
     e.preventDefault();
     if (state === "play") useSkill(W, me());
-  } else if (state === "start" && e.key >= "1" && e.key <= "3") {
-    startRound(STRAINS[Number(e.key) - 1].key);
+  } else if (state === "start") {
+    // 按物理键位判断：不受输入法、数字小键盘锁定状态影响
+    const m =
+      /^(?:Digit|Numpad)([1-3])$/.exec(e.code) || /^([1-3])$/.exec(e.key);
+    if (m) startRound(STRAINS[Number(m[1]) - 1].key);
   } else if (e.code === "Escape") {
     if (state === "play") {
       state = "pause";

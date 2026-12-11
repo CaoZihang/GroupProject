@@ -8,7 +8,7 @@
   :root { --blue: #2f7bff; --ink: #2a2618; --panel: rgba(255,253,246,0.88); }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cfc9b9; color: var(--ink);
     font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; user-select: none; }
-  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; touch-action: none; }
+  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; touch-action: none; outline: none; }
   .hidden { display: none !important; }
   .panel { position: fixed; background: var(--panel); border-radius: 14px; box-shadow: 0 6px 24px rgba(70,55,20,0.18); }
 
@@ -59,7 +59,6 @@
   .card dl { margin: 12px 0 0; font-size: 13px; line-height: 1.6; }
   .card dt { font-weight: 700; color: rgba(42,38,24,0.6); float: left; clear: left; width: 38px; }
   .card dd { margin: 0 0 4px 44px; }
-  .card .key { margin-top: 10px; text-align: center; font-size: 12px; color: rgba(42,38,24,0.5); }
   .box { min-width: 380px; padding: 24px 30px; border-radius: 18px; background: #fffdf6; text-align: center;
     box-shadow: 0 10px 40px rgba(70,55,20,0.25); }
   .box table { width: 100%; border-collapse: collapse; margin: 14px 0 18px; font-size: 15px; }
@@ -72,7 +71,7 @@
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c" tabindex="0"></canvas>
 
 <div id="rank" class="panel hidden"><h4>排名</h4><div id="rankRows"></div></div>
 <div id="timer" class="panel hidden">90</div>
@@ -90,7 +89,7 @@
   <h1>贪吃黏菌</h1>
   <p class="sub">吃燕麦碎长大，咬比自己小的，躲比自己大的。90 秒后质量最大的一只获胜。</p>
   <div class="cards" id="cards"></div>
-  <p class="sub" style="margin-top:22px">选一种菌株开始（点击卡片，或按 1 / 2 / 3）</p>
+  <p class="sub" style="margin-top:22px">选一种菌株开始（点击卡片）</p>
 </div>
 
 <div id="pause" class="overlay hidden"><div class="box">已暂停<br><span style="font-size:13px;font-weight:400;color:rgba(42,38,24,0.6)">按 Esc 继续</span></div></div>

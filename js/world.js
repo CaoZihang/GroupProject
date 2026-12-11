@@ -20,7 +20,18 @@ function mkCrumb(x, y, size, mass, rnd) {
   const v = [];
   for (let i = 0; i < 6; i++)
     v.push([(i / 6) * TAU + (rnd() - 0.5) * 0.4, size * (0.75 + rnd() * 0.4)]);
-  return { id: UID++, x, y, size, rot: rnd() * TAU, v, mass, vx: 0, vy: 0 };
+  return {
+    id: UID++,
+    x,
+    y,
+    size,
+    rot: rnd() * TAU,
+    v,
+    mass,
+    vx: 0,
+    vy: 0,
+    air: 0,
+  };
 }
 
 function makePile(w, x, y) {
@@ -112,11 +123,14 @@ function respawnPile(w) {
   w.piles.push(makePile(w, bx, by));
 }
 
-/** 把一份质量散成碎块，谁都能吃 */
-function scatter(w, x, y, mass, n, spread) {
+/**
+ * 把一份质量散成碎块，谁都能吃。
+ * 碎块落在离 (x, y) 距离 dMin 到 dMax 之间，再向外滑出一小段；air 秒内不能吃。
+ */
+function scatter(w, x, y, mass, n, dMin, dMax, air) {
   for (let k = 0; k < n; k++) {
     const a = w.rnd() * TAU,
-      d = spread * (0.4 + 0.6 * w.rnd()),
+      d = lerp(dMin, dMax, w.rnd()),
       sp = 0.25 + 0.3 * w.rnd();
     const c = mkCrumb(
       x + Math.cos(a) * d,
@@ -127,6 +141,7 @@ function scatter(w, x, y, mass, n, spread) {
     );
     c.vx = Math.cos(a) * sp;
     c.vy = Math.sin(a) * sp;
+    c.air = air || 0;
     w.crumbs.push(c);
   }
 }
@@ -143,7 +158,7 @@ function eat(w, s) {
   };
   for (const p of w.piles)
     p.crumbs = p.crumbs.filter((c) => !take(c, c.mass * mul));
-  w.crumbs = w.crumbs.filter((c) => !take(c, c.mass));
+  w.crumbs = w.crumbs.filter((c) => c.air > 0 || !take(c, c.mass)); // 还在空中的碎块吃不到
   for (let i = w.piles.length - 1; i >= 0; i--) {
     if (w.piles[i].crumbs.length === 0) {
       w.piles.splice(i, 1);
@@ -221,7 +236,9 @@ function fireSkill(w, s) {
         o.y,
         drop,
         clamp(Math.round(drop / CFG.DEATH_CRUMB_MASS), 2, 8),
-        o.r * 0.9,
+        o.r,
+        o.r + 0.04,
+        CFG.CRUMB_AIR,
       );
       o.vx += (dx / d) * CFG.KNOCK * 0.8;
       o.vy += (dy / d) * CFG.KNOCK * 0.8;
@@ -338,7 +355,9 @@ function kill(w, s) {
     s.y,
     s.mass,
     clamp(Math.round(s.mass / CFG.DEATH_CRUMB_MASS), 3, 10),
+    s.r * 0.2,
     s.r * 0.5,
+    0,
   );
   if (s.key === "net" && s.lastBiter >= 0) {
     const k = w.slimes[s.lastBiter];
@@ -423,6 +442,7 @@ function stepFx(w, dt) {
   }
   w.fx = w.fx.filter((f) => f.t < f.life);
   for (const c of w.crumbs) {
+    if (c.air > 0) c.air -= dt;
     c.x += c.vx * dt;
     c.y += c.vy * dt;
     const k = Math.exp(-dt * 5);
