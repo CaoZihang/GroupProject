@@ -25,6 +25,7 @@ const el = {
   endSub: $("endSub"),
   endTable: $("endTable"),
   again: $("again"),
+  mute: $("muteBtn"),
 };
 
 let state = "start"; // start | play | pause | end
@@ -44,11 +45,13 @@ el.cards.innerHTML = STRAINS.map(
     </dl>
   </div>`,
 ).join("");
-el.cards
-  .querySelectorAll(".card")
-  .forEach((card) =>
-    card.addEventListener("click", () => startRound(card.dataset.key)),
-  );
+el.cards.querySelectorAll(".card").forEach((card) => {
+  card.addEventListener("click", () => startRound(card.dataset.key));
+  // 鼠标移到卡片上：轻响一下这个菌株自己的声音
+  card.addEventListener("pointerenter", () => sfxPick(card.dataset.key, 0.45));
+});
+// 浏览器规定：先有一次点击或按键才允许出声。在选菌界面点任意位置即可
+el.start.addEventListener("pointerdown", sfxInit);
 
 function showHud(on) {
   for (const k of ["rank", "timer", "side"])
@@ -56,8 +59,14 @@ function showHud(on) {
 }
 
 function startRound(key) {
+  sfxInit(); // 点击或按键后才能出声
+  sfxPick(key, 1); // 先响这个菌株自己的声音，开场音排在它后面
+  sfx("start", null, 0.22);
+  bgmStart();
   W = newWorld(key);
   state = "play";
+  lastTick = 0;
+  cooling = false;
   el.start.classList.add("hidden");
   el.end.classList.add("hidden");
   showHud(true);
@@ -78,6 +87,8 @@ function toStart() {
   el.pause.classList.add("hidden");
   el.end.classList.add("hidden");
   el.start.classList.remove("hidden");
+  conf.pieces = []; // 收掉上一局的彩带
+  conf.g.clearRect(0, 0, conf.cv.width, conf.cv.height);
   canvas.focus(); // 让键盘事件落到页面上（嵌在别的页面里时尤其需要）
 }
 
@@ -86,26 +97,97 @@ function endRound() {
   state = "end";
   const p = me(),
     place = W.order.indexOf(p) + 1;
-  el.endTitle.textContent =
-    W.reason === "out" ? "你出局了" : place === 1 ? "胜利！" : `第 ${place} 名`;
+  const out = W.reason === "out",
+    podium = !out && place <= 3; // 玩家进了前三名
+  el.endTitle.textContent = out
+    ? "你出局了"
+    : ["冠军！", "亚军！", "季军！"][place - 1] || `第 ${place} 名`;
+  el.endTitle.className = podium ? "top" + place : "";
+  bgmStop();
+  sfx(out ? "lose" : place === 1 ? "win" : podium ? "podium" : "end");
   el.endSub.textContent =
-    W.reason === "time"
+    (W.reason === "time"
       ? "时间到，按质量排名"
       : W.reason === "last"
         ? "场上只剩你一只"
-        : `第 ${Math.ceil(p.deadAt)} 秒出局`;
+        : `第 ${Math.ceil(p.deadAt)} 秒出局`) +
+    (out ? "" : ` · 第 ${place} 名`);
+  const medal = ["🥇", "🥈", "🥉"],
+    placeName = ["冠军", "亚军", "季军"];
   el.endTable.innerHTML = W.order
     .map(
       (s, i) => `
-    <tr class="${s.isPlayer ? "me" : ""} ${s.dead ? "dead" : ""}">
-      <td>${i + 1}</td><td>${s.isPlayer ? "你" : s.name}</td><td>${s.strain.name}</td>
+    <tr class="${s.isPlayer ? "me" : ""} ${s.dead ? "dead" : ""} ${i < 3 ? "top r" + (i + 1) : ""}">
+      <td>${i < 3 ? medal[i] : i + 1}</td><td>${s.isPlayer ? "你" : s.name}${i < 3 ? `<span class="place">${placeName[i]}</span>` : ""}</td><td>${s.strain.name}</td>
       <td>${s.dead ? "出局" : Math.round(s.mass)}</td>
     </tr>`,
     )
     .join("");
   setTimeout(() => {
-    if (state === "end") el.end.classList.remove("hidden");
+    if (state !== "end") return;
+    el.end.classList.remove("hidden");
+    if (podium) confetti(place); // 玩家进了前三：撒彩带，名次越靠前越多
   }, 900);
+}
+
+// ---------- 结算彩带 ----------
+const conf = { cv: $("confetti"), g: null, pieces: [] };
+conf.g = conf.cv.getContext("2d");
+const CONF_COLORS = [
+  ["#f5b301", "#ffd84a", "#ff8a3c", "#fff3b0"], // 金
+  ["#aab4c3", "#d5dbe5", "#8d99ab", "#f2f4f8"], // 银
+  ["#c98a4b", "#e0a96d", "#a8692f", "#f0c9a0"], // 铜
+];
+function sizeConfetti() {
+  conf.cv.width = window.innerWidth;
+  conf.cv.height = window.innerHeight;
+}
+sizeConfetti();
+window.addEventListener("resize", sizeConfetti);
+
+/** 玩家第 place 名：撒彩带，从屏幕上方落下 */
+function confetti(place) {
+  const n = [180, 70, 40][place - 1],
+    cols = CONF_COLORS[place - 1];
+  for (let i = 0; i < n; i++) {
+    conf.pieces.push({
+      x: Math.random() * conf.cv.width,
+      y: -20 - Math.random() * conf.cv.height * 0.5,
+      vx: (Math.random() - 0.5) * 120,
+      vy: 120 + Math.random() * 200,
+      w: 7 + Math.random() * 7,
+      h: 4 + Math.random() * 5,
+      rot: Math.random() * TAU,
+      vr: (Math.random() - 0.5) * 9,
+      color: cols[Math.floor(Math.random() * cols.length)],
+      life: 5 + Math.random() * 2,
+      t: 0,
+    });
+  }
+}
+
+function drawConfetti(dt) {
+  const g = conf.g;
+  g.clearRect(0, 0, conf.cv.width, conf.cv.height);
+  if (!conf.pieces.length) return;
+  for (const p of conf.pieces) {
+    p.t += dt;
+    p.vy += 60 * dt; // 轻微重力
+    p.vx *= 1 - 0.6 * dt; // 空气阻力
+    p.x += (p.vx + Math.sin(p.t * 3 + p.rot) * 20) * dt; // 左右飘
+    p.y += p.vy * dt;
+    p.rot += p.vr * dt;
+    g.save();
+    g.translate(p.x, p.y);
+    g.rotate(p.rot);
+    g.globalAlpha = clamp(p.life - p.t, 0, 1);
+    g.fillStyle = p.color;
+    g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+    g.restore();
+  }
+  conf.pieces = conf.pieces.filter(
+    (p) => p.t < p.life && p.y < conf.cv.height + 30,
+  );
 }
 
 // ---------- 界面刷新 ----------
@@ -153,8 +235,16 @@ el.skillBtn.addEventListener("pointerdown", (e) => {
   if (state === "play") useSkill(W, me());
 });
 el.again.addEventListener("click", toStart);
+function toggleMute() {
+  sfxInit();
+  sfxMute(!SFX.muted);
+  el.mute.textContent = SFX.muted ? "🔇" : "🔊";
+  canvas.focus();
+}
+el.mute.addEventListener("click", toggleMute);
 window.addEventListener("keydown", (e) => {
-  if (e.code === "Space") {
+  if (e.code === "KeyM") toggleMute();
+  else if (e.code === "Space") {
     e.preventDefault();
     if (state === "play") useSkill(W, me());
   } else if (state === "start") {
@@ -166,9 +256,11 @@ window.addEventListener("keydown", (e) => {
     if (state === "play") {
       state = "pause";
       el.pause.classList.remove("hidden");
+      bgmDuck(true);
     } else if (state === "pause") {
       state = "play";
       el.pause.classList.add("hidden");
+      bgmDuck(false);
     }
   } else if (state === "end" && e.code === "Enter") {
     toStart();
@@ -177,6 +269,8 @@ window.addEventListener("keydown", (e) => {
 
 // ---------- 主循环 ----------
 let last = performance.now();
+let lastTick = 0; // 上一声滴答对应的剩余秒数
+let cooling = false; // 上一帧技能是否在冷却
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000);
   last = now;
@@ -188,12 +282,23 @@ function frame(now) {
     }
     stepWorld(W, dt);
     if (W.over) endRound();
+    else {
+      const left = Math.ceil(CFG.ROUND_TIME - W.time);
+      if (left <= 10 && left !== lastTick) {
+        lastTick = left;
+        sfx("tick");
+      }
+      if (cooling && me().cd <= 0) sfx("ready");
+      cooling = me().cd > 0;
+    }
   } else if (state === "end") {
     stepFx(W, dt);
+    drawConfetti(dt);
   } else if (state === "start") {
     for (const s of W.slimes) updateBody(s, dt);
   }
   render(mouse, state === "play" || state === "pause");
+  bgmTick();
   updateHud(now);
   requestAnimationFrame(frame);
 }

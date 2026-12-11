@@ -152,6 +152,7 @@ function eat(w, s) {
     if ((c.x - s.x) ** 2 + (c.y - s.y) ** 2 < (s.r + c.size * 0.5) ** 2) {
       s.mass += gain;
       s.pulse = Math.max(s.pulse, 0.3);
+      sfx("eat", s);
       return true;
     }
     return false;
@@ -190,18 +191,22 @@ function stick(s, t) {
   s.stuckMax = t;
   s.windup = 0;
   s.dashT = 0;
+  sfx("stuck", s);
 }
 
 /** 主动技能：有前摇，冷却中、被粘住时不能放 */
 function useSkill(w, s) {
-  if (!w || w.over || s.dead || s.cd > 0 || s.windup > 0 || s.stuckT > 0)
+  if (!w || w.over || s.dead || s.cd > 0 || s.windup > 0 || s.stuckT > 0) {
+    if (w && !w.over) sfx("deny", s);
     return false;
+  }
   s.windup = CFG.WINDUP;
   return true;
 }
 
 function fireSkill(w, s) {
   s.cd = s.strain.skill.cd;
+  sfx(s.key, s);
   if (s.key === "physarum") {
     s.dashT = CFG.DASH_TIME;
     w.fx.push({
@@ -255,7 +260,10 @@ function fireSkill(w, s) {
       life: 0.4,
       t: 0,
     });
-    if (hit) w.shake = Math.max(w.shake, s.isPlayer ? 0.8 : 0.3);
+    if (hit) {
+      w.shake = Math.max(w.shake, s.isPlayer ? 0.8 : 0.3);
+      sfx("shakeHit", s);
+    }
   } else {
     // 黏网：留在身后
     w.nets.push({
@@ -322,6 +330,8 @@ function bite(w, a, b, nx, ny) {
   b.vx += nx * CFG.KNOCK;
   b.vy += ny * CFG.KNOCK;
   a.pulse = 1;
+  sfx("biteHit", a);
+  sfx("biteHurt", b);
   const cx = b.x - nx * b.r,
     cy = b.y - ny * b.r;
   for (let k = 0; k < 8; k++) {
@@ -347,6 +357,7 @@ function bite(w, a, b, nx, ny) {
 function kill(w, s) {
   s.dead = true;
   s.deadAt = w.time;
+  sfx("die", s);
   s.windup = 0;
   s.dashT = 0;
   scatter(

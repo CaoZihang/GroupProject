@@ -43,6 +43,9 @@
   #skillDesc { font-size: 12px; color: rgba(42,38,24,0.7); margin-top: 2px; }
   #passive { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(42,38,24,0.12); font-size: 12px; color: rgba(42,38,24,0.75); }
   #keys { margin-top: 10px; font-size: 12px; color: rgba(42,38,24,0.55); line-height: 1.7; }
+  #muteBtn { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
+    background: transparent; font-size: 16px; line-height: 1; cursor: pointer; }
+  #muteBtn:hover { background: rgba(42,38,24,0.1); }
 
   /* 盖在画面上的整屏面板 */
   .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -63,8 +66,24 @@
     box-shadow: 0 10px 40px rgba(70,55,20,0.25); }
   .box table { width: 100%; border-collapse: collapse; margin: 14px 0 18px; font-size: 15px; }
   .box td { padding: 6px 10px; text-align: left; border-bottom: 1px solid rgba(42,38,24,0.1); }
-  .box tr.me td { background: rgba(47,123,255,0.12); font-weight: 700; }
+  .box tr.me td { font-weight: 700; }
+  .box tr.me td:first-child { box-shadow: inset 4px 0 0 var(--blue); }
+  .box tr.me:not(.top) td { background: rgba(47,123,255,0.12); }
   .box tr.dead td { color: rgba(42,38,24,0.45); }
+  /* 前三名：金、银、铜 */
+  .box tr.top td { font-weight: 700; padding-top: 9px; padding-bottom: 9px; border-bottom-color: transparent; }
+  .box tr.top td:first-child { font-size: 24px; text-align: center; width: 46px; }
+  .box tr.top .place { margin-left: 6px; padding: 1px 8px; border-radius: 9px; font-size: 12px; font-weight: 400; background: rgba(42,38,24,0.1); }
+  .box tr.r1 td { background: linear-gradient(90deg, rgba(255,196,0,0.45), rgba(255,196,0,0.06)); font-size: 18px; }
+  .box tr.r1 td:first-child { font-size: 30px; }
+  .box tr.r2 td { background: linear-gradient(90deg, rgba(160,172,190,0.45), rgba(160,172,190,0.06)); }
+  .box tr.r3 td { background: linear-gradient(90deg, rgba(205,135,70,0.42), rgba(205,135,70,0.06)); }
+  .box tr.r1 td { animation: champ 1.6s ease-in-out infinite; }
+  @keyframes champ { 50% { filter: brightness(1.1); } }
+  #endTitle.top1 { color: #b07d00; }
+  #endTitle.top2 { color: #6b7686; }
+  #endTitle.top3 { color: #a8692f; }
+  #confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 10; }
   .btn { padding: 10px 26px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
   .btn:hover { filter: brightness(1.08); }
   #pause .box { font-size: 20px; font-weight: 700; }
@@ -72,17 +91,19 @@
 </head>
 <body>
 <canvas id="c" tabindex="0"></canvas>
+<canvas id="confetti"></canvas>
 
 <div id="rank" class="panel hidden"><h4>排名</h4><div id="rankRows"></div></div>
 <div id="timer" class="panel hidden">90</div>
 <div id="side" class="panel hidden">
   <h4>你的菌株</h4>
+  <button id="muteBtn" type="button" aria-label="音效开关" title="音效开关（M）">🔊</button>
   <div><span id="strainName"></span><span id="strainTag"></span></div>
   <button id="skillBtn" type="button" aria-label="放技能"><span class="cd"></span><span class="sec" id="skillSec"></span><span id="skillIco"></span></button>
   <div id="skillName"></div>
   <div id="skillDesc"></div>
   <div id="passive"></div>
-  <div id="keys">移动鼠标：跟随<br>空格 / 左键：技能<br>Esc：暂停</div>
+  <div id="keys">移动鼠标：跟随<br>空格 / 左键：技能<br>Esc：暂停<br>M：音效开关</div>
 </div>
 
 <div id="start" class="overlay">
@@ -110,6 +131,7 @@
 <script src="js/ai.js"></script>
 <script src="js/draw.js"></script>
 <script src="js/fx.js"></script>
+<script src="js/sfx.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
