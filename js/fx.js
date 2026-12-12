@@ -272,7 +272,7 @@ function render(mouse, playing) {
   for (const f of w.crumbs) drawFood(c, f, U);
 
   const alive = w.slimes.filter((s) => !s.dead).sort((a, b) => a.mass - b.mass); // 大的画在上面
-  const me = w.slimes[0];
+  const me = meSlime(w);
   for (const s of alive) {
     drawTrail(c, s);
     if (playing && !s.isPlayer && me.mass * CFG.BITE_RATIO < s.mass)

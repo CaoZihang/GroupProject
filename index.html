@@ -53,7 +53,8 @@
   .overlay h1 { margin: 0 0 6px; font-size: 40px; letter-spacing: 4px; }
   .overlay p.sub { margin: 0 0 26px; font-size: 15px; color: rgba(42,38,24,0.7); }
   #title h1 { font-size: 64px; letter-spacing: 10px; margin-bottom: 14px; }
-  #title .btn { margin-top: 6px; padding: 14px 44px; font-size: 20px; border-radius: 12px; }
+  #title .row2 { display: flex; gap: 14px; justify-content: center; margin-top: 6px; }
+  #title .btn { padding: 14px 44px; font-size: 20px; border-radius: 12px; }
   .cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
   .card { width: 226px; padding: 18px 18px 16px; border-radius: 16px; background: #fffdf6; cursor: pointer;
     border: 3px solid transparent; box-shadow: 0 6px 24px rgba(70,55,20,0.18); transition: transform 0.12s, border-color 0.12s; }
@@ -90,6 +91,32 @@
   .btn:hover { filter: brightness(1.08); }
   #pause .box { font-size: 20px; font-weight: 700; }
 
+  /* ---------- 联机 ---------- */
+  .btn.ghost { background: rgba(47,123,255,0.12); color: var(--blue); }
+  #titleMsg { min-height: 20px; margin: 14px 0 0; font-size: 14px; color: #b04030; }
+  .msg { min-height: 20px; margin: 12px 0 0; font-size: 13px; color: #b04030; }
+  #net .box .row2 { display: flex; gap: 12px; justify-content: center; margin: 6px 0 14px; flex-wrap: wrap; }
+  #roomIn { width: 170px; padding: 10px; font-size: 22px; font-weight: 700; letter-spacing: 5px; text-align: center;
+    text-transform: uppercase; border: 1.5px solid rgba(42,38,24,0.3); border-radius: 10px; background: #fff; color: var(--ink); }
+  /* 房间页人多了会超出屏幕：改成从顶部排起、超出可滚动（靠 margin:auto 居中，不会把上面截掉） */
+  #lobby { justify-content: flex-start; overflow-y: auto; }
+  #lobby .box { min-width: 400px; max-width: calc(100vw - 40px); margin: auto 0; }
+  #qrBox { margin: 10px 0; }
+  #qr { display: inline-block; padding: 10px; background: #fff; border-radius: 10px; }
+  #qr svg { display: block; width: 168px; height: 168px; }
+  #lobbyUrl { margin-top: 8px; font-size: 11px; word-break: break-all; color: rgba(42,38,24,0.5); }
+  #lobbyList { margin: 12px 0; text-align: left; }
+  .pl { display: flex; justify-content: space-between; gap: 16px; padding: 6px 10px; border-radius: 8px; font-size: 14px; }
+  .pl b { font-weight: 600; color: rgba(42,38,24,0.7); }
+  .pl.ai { color: rgba(42,38,24,0.55); }
+  #myStrain { margin: 10px 0 2px; font-size: 13px; }
+  #myStrain .mine { display: block; margin-bottom: 6px; color: rgba(42,38,24,0.6); }
+  #myStrain button { margin: 3px; padding: 6px 14px; border-radius: 9px; border: 1.5px solid rgba(42,38,24,0.25);
+    background: #fffdf6; cursor: pointer; font-size: 14px; color: var(--ink); }
+  #myStrain button.on { border-color: var(--blue); background: rgba(47,123,255,0.12); font-weight: 700; }
+  #fillRow { margin: 10px 0; font-size: 14px; }
+  #fillRow input { transform: scale(1.2); margin-right: 6px; vertical-align: -2px; }
+
   /* ---------- 手机端（窄屏） ---------- */
   @media (max-width: 768px) {
     /* 排名榜收窄、字号缩小 */
@@ -116,6 +143,9 @@
     .box { min-width: 0; width: calc(100vw - 48px); padding: 16px 18px; }
     .box table { font-size: 13px; }
     .btn { padding: 10px 20px; font-size: 15px; }
+    #lobby .box { min-width: 0; }
+    #qr svg { width: 140px; height: 140px; }
+    #roomIn { width: 140px; font-size: 18px; }
   }
 </style>
 </head>
@@ -139,17 +169,56 @@
 <div id="title" class="overlay">
   <h1>贪吃黏菌</h1>
   <p class="sub">吃燕麦碎长大，咬比自己小的，躲比自己大的。<br>90 秒后质量最大的一只获胜。</p>
-  <button class="btn" id="beginBtn" type="button">开始游戏</button>
+  <div class="row2">
+    <button class="btn" id="beginBtn" type="button">开始游戏</button>
+    <button class="btn ghost" id="netBtn" type="button">联机对战</button>
+  </div>
+  <p id="titleMsg"></p>
+</div>
+
+<div id="net" class="overlay hidden">
+  <div class="box">
+    <h1 style="font-size:26px;letter-spacing:2px;margin-bottom:4px">联机对战</h1>
+    <p class="sub" style="margin-bottom:18px">同一个房间码，最多 6 人。房主退出，联机结束。</p>
+    <div class="row2">
+      <button class="btn" id="hostBtn" type="button">创建房间（我当房主）</button>
+    </div>
+    <div class="row2">
+      <input id="roomIn" type="text" maxlength="6" placeholder="房间码" autocomplete="off">
+      <button class="btn ghost" id="joinBtn" type="button">加入房间</button>
+    </div>
+    <p class="msg" id="netMsg"></p>
+    <p class="sub" style="margin-top:4px"><a href="javascript:void 0" id="netBack" style="color:var(--blue)">返回</a></p>
+  </div>
+</div>
+
+<div id="lobby" class="overlay hidden">
+  <div class="box">
+    <h1 id="lobbyTitle" style="font-size:26px;letter-spacing:2px;margin-bottom:4px"></h1>
+    <div id="qrBox">
+      <div id="qr"></div>
+      <div id="lobbyUrl"></div>
+      <p class="sub" style="margin:8px 0 0">同伴扫码或输入房间码加入</p>
+    </div>
+    <div id="myStrain"></div>
+    <div id="lobbyList"></div>
+    <label id="fillRow"><input type="checkbox" id="fillChk" checked>不足 6 只时用 AI 补位</label>
+    <div class="row2" style="display:flex;gap:12px;justify-content:center">
+      <button class="btn" id="goBtn" type="button">开始对局</button>
+      <button class="btn ghost" id="leaveBtn" type="button">离开房间</button>
+    </div>
+    <p class="msg" id="lobbyMsg"></p>
+  </div>
 </div>
 
 <div id="start" class="overlay">
   <h1>贪吃黏菌</h1>
   <p class="sub">吃燕麦碎长大，咬比自己小的，躲比自己大的。90 秒后质量最大的一只获胜。</p>
   <div class="cards" id="cards"></div>
-  <p class="sub" style="margin-top:22px">选一种菌株开始（点击卡片）</p>
+  <p class="sub" id="startSub" style="margin-top:22px">选一种菌株开始（点击卡片）</p>
 </div>
 
-<div id="pause" class="overlay hidden"><div class="box">已暂停<br><span style="font-size:13px;font-weight:400;color:rgba(42,38,24,0.6)">按 Esc 继续</span></div></div>
+<div id="pause" class="overlay hidden"><div class="box">已暂停<br><span id="pauseHint" style="font-size:13px;font-weight:400;color:rgba(42,38,24,0.6)">按 Esc 继续</span></div></div>
 
 <div id="end" class="overlay hidden">
   <div class="box">
@@ -161,6 +230,8 @@
   </div>
 </div>
 
+<script src="js/lib/peerjs.min.js"></script>
+<script src="js/lib/qrcode.js"></script>
 <script src="js/config.js"></script>
 <script src="js/body.js"></script>
 <script src="js/world.js"></script>
@@ -169,5 +240,6 @@
 <script src="js/fx.js"></script>
 <script src="js/sfx.js"></script>
 <script src="js/main.js"></script>
+<script src="js/net.js"></script>
 </body>
 </html>

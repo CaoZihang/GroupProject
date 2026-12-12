@@ -1,7 +1,7 @@
 "use strict";
 /*
- * 贪吃黏菌 · 规则原型 · 入口：选菌株、输入、界面、主循环
- * 直接双击 index.html 就能玩，不需要服务器。
+ * 贪吃黏菌 · 规则原型 · 入口：标题、选菌株、输入、界面、主循环
+ * 直接双击 index.html 就能玩，不需要服务器。联机部分在 net.js。
  */
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -17,7 +17,14 @@ const el = {
   skillName: $("skillName"),
   skillDesc: $("skillDesc"),
   passive: $("passive"),
+  title: $("title"),
+  beginBtn: $("beginBtn"),
+  netBtn: $("netBtn"),
+  titleMsg: $("titleMsg"),
+  net: $("net"),
+  lobby: $("lobby"),
   start: $("start"),
+  startSub: $("startSub"),
   cards: $("cards"),
   pause: $("pause"),
   end: $("end"),
@@ -26,13 +33,27 @@ const el = {
   endTable: $("endTable"),
   again: $("again"),
   mute: $("muteBtn"),
-  title: $("title"),
-  beginBtn: $("beginBtn"),
 };
 
-let state = "title"; // title | start | play | pause | end
+let state = "title"; // title | net | lobby | start | play | pause | end
 const mouse = { x: 0, y: 0, has: false };
-const me = () => W.slimes[0];
+const me = () => meSlime(W);
+
+// ---------- 界面切换 ----------
+function showOverlay(name) {
+  for (const k of ["title", "net", "lobby", "start", "pause", "end"])
+    el[k].classList.toggle("hidden", k !== name);
+}
+
+function showHud(on) {
+  for (const k of ["rank", "timer", "side"])
+    el[k].classList.toggle("hidden", !on);
+}
+
+function clearConfetti() {
+  conf.pieces = [];
+  conf.g.clearRect(0, 0, conf.cv.width, conf.cv.height);
+}
 
 // ---------- 开局：三张菌株卡片 ----------
 el.cards.innerHTML = STRAINS.map(
@@ -52,33 +73,39 @@ el.cards.querySelectorAll(".card").forEach((card) => {
   // 鼠标移到卡片上：轻响一下这个菌株自己的声音
   card.addEventListener("pointerenter", () => sfxPick(card.dataset.key, 0.45));
 });
-/** 标题界面的“开始游戏”：浏览器规定要有这一次点击或按键才允许出声 */
+
+/** 标题界面的"开始游戏"：浏览器规定要有这一次点击或按键才允许出声 */
 function beginGame() {
   sfxInit();
   bgmStart();
+  NET.joinRoom = null;
   state = "start";
-  el.title.classList.add("hidden");
-  el.start.classList.remove("hidden");
+  el.startSub.textContent = "选一种菌株开始（点击卡片）";
+  showOverlay("start");
   canvas.focus();
 }
 el.beginBtn.addEventListener("click", beginGame);
 
-function showHud(on) {
-  for (const k of ["rank", "timer", "side"])
-    el[k].classList.toggle("hidden", !on);
-}
-
+/** 选好菌株：单人直接开局；带着房间码进来的转去加入联机房间 */
 function startRound(key) {
   sfxInit(); // 点击或按键后才能出声
-  sfxPick(key, 1); // 先响这个菌株自己的声音，开场音排在它后面
+  sfxPick(key, 1);
+  if (NET.joinRoom) {
+    netJoin(NET.joinRoom, key);
+    return;
+  }
+  W = newWorld(key);
   sfx("start", null, 0.22);
   bgmStart();
-  W = newWorld(key);
+  enterPlay();
+}
+
+/** 进入对局界面（单人和联机共用） */
+function enterPlay() {
   state = "play";
   lastTick = 0;
   cooling = false;
-  el.start.classList.add("hidden");
-  el.end.classList.add("hidden");
+  showOverlay(null);
   showHud(true);
   const s = me().strain;
   el.strainName.textContent = s.name;
@@ -88,27 +115,38 @@ function startRound(key) {
   el.skillDesc.textContent = s.skill.desc;
   el.passive.textContent = "被动：" + s.passive;
   hudAt = 0;
+  canvas.focus();
 }
 
+/** 单人：回选菌株界面 */
 function toStart() {
   W = newWorld("physarum"); // 背景里放一局不动的当摆设
   state = "start";
   showHud(false);
-  el.pause.classList.add("hidden");
-  el.end.classList.add("hidden");
-  el.start.classList.remove("hidden");
-  conf.pieces = []; // 收掉上一局的彩带
-  conf.g.clearRect(0, 0, conf.cv.width, conf.cv.height);
+  showOverlay("start");
+  clearConfetti();
   if (SFX.ctx) bgmStart(); // 打完一局回来：声音已经解锁，选菌界面直接放音乐
   canvas.focus(); // 让键盘事件落到页面上（嵌在别的页面里时尤其需要）
+}
+
+/** 回标题界面（联机入口的返回、联机中断都到这里） */
+function toTitle() {
+  if (typeof NET !== "undefined" && NET.mode !== "solo") netCleanup();
+  W = newWorld("physarum");
+  state = "title";
+  showHud(false);
+  showOverlay("title");
+  clearConfetti();
+  canvas.focus();
 }
 
 // ---------- 结算 ----------
 function endRound() {
   state = "end";
+  if (NET.mode === "host") sendAll(netSnap()); // 把最终排名带给客人
   const p = me(),
     place = W.order.indexOf(p) + 1;
-  const out = W.reason === "out",
+  const out = p.dead,
     podium = !out && place <= 3; // 玩家进了前三名
   el.endTitle.textContent = out
     ? "你出局了"
@@ -121,7 +159,7 @@ function endRound() {
     (W.reason === "time"
       ? "时间到，按质量排名"
       : W.reason === "last"
-        ? "场上只剩你一只"
+        ? "场上只剩一只"
         : `第 ${Math.ceil(p.deadAt)} 秒出局`) +
     (out ? "" : ` · 第 ${place} 名`);
   const medal = ["🥇", "🥈", "🥉"],
@@ -137,9 +175,15 @@ function endRound() {
     .join("");
   setTimeout(() => {
     if (state !== "end") return;
-    el.end.classList.remove("hidden");
+    showOverlay("end");
     if (podium) confetti(place); // 玩家进了前三：撒彩带，名次越靠前越多
   }, 900);
+}
+
+/** 结算界面的"再来一局"：单人回选菌，联机回房间（客人是向房主申请） */
+function again() {
+  if (NET.mode === "solo") toStart();
+  else netAgain();
 }
 
 // ---------- 结算彩带 ----------
@@ -229,7 +273,25 @@ function updateHud(now) {
     .join("");
 }
 
+/** 对局中的周期性提示音：最后 10 秒滴答、技能冷却完成 */
+function roundTick() {
+  const left = Math.ceil(CFG.ROUND_TIME - W.time);
+  if (left <= 10 && left !== lastTick) {
+    lastTick = left;
+    sfx("tick");
+  }
+  if (cooling && me().cd <= 0) sfx("ready");
+  cooling = me().cd > 0;
+}
+
 // ---------- 输入 ----------
+/** 放技能：客人和房主走不同路径 */
+function skill() {
+  if (state !== "play") return;
+  if (NET.mode === "client") netPressSkill();
+  else useSkill(W, me());
+}
+
 window.addEventListener("pointermove", (e) => {
   mouse.x = e.clientX;
   mouse.y = e.clientY;
@@ -240,13 +302,13 @@ canvas.addEventListener("pointerdown", (e) => {
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   mouse.has = true;
-  if (e.button === 0 && state === "play") useSkill(W, me());
+  if (e.button === 0) skill();
 });
 el.skillBtn.addEventListener("pointerdown", (e) => {
   e.preventDefault();
-  if (state === "play") useSkill(W, me());
+  skill();
 });
-el.again.addEventListener("click", toStart);
+el.again.addEventListener("click", again);
 function toggleMute() {
   sfxInit();
   sfxMute(!SFX.muted);
@@ -254,6 +316,24 @@ function toggleMute() {
   canvas.focus();
 }
 el.mute.addEventListener("click", toggleMute);
+
+/** 暂停：单人和房主有效；客人由房主的暂停消息带动（net.js） */
+function setPause(on) {
+  if (on && state === "play") {
+    state = "pause";
+    $id("pauseHint").textContent =
+      NET.mode === "client" ? "房主已暂停" : "按 Esc 继续";
+    showOverlay("pause");
+    bgmDuck(true);
+    if (NET.mode === "host") sendAll({ t: "pause", on: true });
+  } else if (!on && state === "pause") {
+    state = "play";
+    showOverlay(null);
+    bgmDuck(false);
+    if (NET.mode === "host") sendAll({ t: "pause", on: false });
+  }
+}
+
 window.addEventListener("keydown", (e) => {
   if (state === "title" && (e.code === "Enter" || e.code === "Space")) {
     e.preventDefault();
@@ -263,24 +343,19 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "KeyM") toggleMute();
   else if (e.code === "Space") {
     e.preventDefault();
-    if (state === "play") useSkill(W, me());
-  } else if (state === "start") {
+    skill();
+  } else if (state === "start" && NET.mode === "solo") {
     // 按物理键位判断：不受输入法、数字小键盘锁定状态影响
     const m =
       /^(?:Digit|Numpad)([1-3])$/.exec(e.code) || /^([1-3])$/.exec(e.key);
     if (m) startRound(STRAINS[Number(m[1]) - 1].key);
   } else if (e.code === "Escape") {
-    if (state === "play") {
-      state = "pause";
-      el.pause.classList.remove("hidden");
-      bgmDuck(true);
-    } else if (state === "pause") {
-      state = "play";
-      el.pause.classList.add("hidden");
-      bgmDuck(false);
+    if (NET.mode !== "client") {
+      if (state === "play") setPause(true);
+      else if (state === "pause") setPause(false);
     }
   } else if (state === "end" && e.code === "Enter") {
-    toStart();
+    again();
   }
 });
 
@@ -293,25 +368,25 @@ function frame(now) {
   last = now;
   if (state === "play") {
     const p = me();
-    if (mouse.has) {
+    if (mouse.has && !p.dead) {
       p.aimX = (mouse.x - CX) / RP;
       p.aimY = (mouse.y - CY) / RP;
     }
-    stepWorld(W, dt);
-    if (W.over) endRound();
-    else {
-      const left = Math.ceil(CFG.ROUND_TIME - W.time);
-      if (left <= 10 && left !== lastTick) {
-        lastTick = left;
-        sfx("tick");
-      }
-      if (cooling && me().cd <= 0) sfx("ready");
-      cooling = me().cd > 0;
+    if (NET.mode === "client") {
+      netClientFrame(dt, now); // 插值 + 上报指针
+      if (W.over) endRound();
+      else roundTick();
+    } else {
+      stepWorld(W, dt);
+      if (NET.mode === "host") netHostFrame(now);
+      if (W.over) endRound();
+      else roundTick();
     }
   } else if (state === "end") {
     stepFx(W, dt);
     drawConfetti(dt);
-  } else if (state === "start" || state === "title") {
+  } else if (state !== "pause" && W) {
+    // 标题、联机入口、房间、选菌：背景里的黏菌只动外形
     for (const s of W.slimes) updateBody(s, dt);
   }
   render(mouse, state === "play" || state === "pause");
@@ -320,8 +395,5 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-toStart();
-state = "title"; // 第一次打开先停在标题界面
-el.start.classList.add("hidden");
-el.title.classList.remove("hidden");
+toTitle();
 requestAnimationFrame(frame);

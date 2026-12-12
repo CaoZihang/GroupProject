@@ -52,8 +52,20 @@ function makePile(w, x, y) {
   return { x, y, crumbs };
 }
 
-/** 新开一局。玩家在正上方，6 只沿圆周等距排开；三种菌株各 2 只（玩家选的那种 AI 只有 1 只） */
+/** 单人一局：玩家在正上方，6 只沿圆周等距排开；三种菌株各 2 只（玩家选的那种 AI 只有 1 只） */
 function newWorld(playerKey) {
+  const slots = [{ key: playerKey, name: "你", human: true }];
+  while (slots.length < CFG.N_SLIMES)
+    slots.push({ key: null, name: null, human: false }); // 其余 5 只由 AI 补满
+  return newWorldRoster(slots);
+}
+
+/**
+ * 按名单开一局。slots：按出场顺序排好的槽位 [{key, name, human}]，第 0 个是本机玩家。
+ * 真人可以不满 6 个；AI 槽位的 key 留空，由这里补成"每种菌株数量尽量相等"。
+ * multi：有两个以上真人。联机时玩家出局后对局继续，其他人接着打。
+ */
+function newWorldRoster(slots) {
   const rnd = mulberry32((Date.now() ^ 0x9e3779b9) >>> 0);
   UID = 0;
   const w = {
@@ -68,26 +80,41 @@ function newWorld(playerKey) {
     fx: [],
     shake: 0,
     rnd,
+    multi: slots.filter((s) => s.human).length > 1,
   };
-  const others = [];
-  for (const st of STRAINS) {
-    others.push(st.key);
-    if (st.key !== playerKey) others.push(st.key);
-  }
-  shuffle(others, rnd);
   const names = shuffle(AI_NAMES.slice(), rnd);
+  const count = {};
+  for (const st of STRAINS) count[st.key] = 0;
+  for (const sl of slots) if (sl.human) count[sl.key]++;
+  const n = slots.length;
   const a0 = -Math.PI / 2;
-  for (let i = 0; i < CFG.N_SLIMES; i++) {
-    const ang = a0 + (i / CFG.N_SLIMES) * TAU;
+  for (let i = 0; i < n; i++) {
+    const sl = slots[i];
+    let key = sl.key,
+      name = sl.name;
+    if (!sl.human) {
+      key = null;
+      for (const st of STRAINS)
+        if (
+          key === null ||
+          count[st.key] < count[key] ||
+          (count[st.key] === count[key] && rnd() < 0.5)
+        )
+          key = st.key;
+      count[key]++;
+      name = names.pop();
+    }
     const s = makeSlime(
       i,
-      i === 0 ? playerKey : others[i - 1],
-      i === 0,
-      i === 0 ? "你" : names[i - 1],
-      ang,
+      key,
+      !!sl.human && i === 0,
+      name,
+      a0 + (i / n) * TAU,
       rnd,
     );
-    if (i > 0) initAI(s, rnd);
+    // 谁在操控这只：local 本机玩家，remote 联机客人，ai 电脑
+    s.ctrl = sl.human ? (i === 0 ? "local" : "remote") : "ai";
+    if (s.ctrl === "ai") initAI(s, rnd);
     w.slimes.push(s);
   }
   for (let k = 0; k < CFG.PILES; k++) {
@@ -197,7 +224,7 @@ function stick(s, t) {
 /** 主动技能：有前摇，冷却中、被粘住时不能放 */
 function useSkill(w, s) {
   if (!w || w.over || s.dead || s.cd > 0 || s.windup > 0 || s.stuckT > 0) {
-    if (w && !w.over) sfx("deny", s);
+    if (w && !w.over && s.isPlayer) sfx("deny", s);
     return false;
   }
   s.windup = CFG.WINDUP;
@@ -262,7 +289,7 @@ function fireSkill(w, s) {
     if (hit) {
       w.shake = Math.max(w.shake, s.isPlayer ? 0.8 : 0.3);
       sfx("shakeHit", s);
-    } else if (s.isPlayer) {
+    } else if (s.ctrl !== "ai") {
       s.cd = 0; // 玩家空放不进冷却，可以马上再试（AI 不享受这个待遇）
     }
   } else {
@@ -384,7 +411,7 @@ function kill(w, s) {
     life: 1.6,
     t: 0,
   });
-  if (s.isPlayer) finish(w, "out");
+  if (s.isPlayer && !w.multi) finish(w, "out"); // 联机时出局只是观战，对局继续
 }
 
 /** 两两接触：大 10% 以上就咬；否则只是互相挤开 */
@@ -424,6 +451,11 @@ function contacts(w) {
       b.y += ny * over * (1 - ta);
     }
   }
+}
+
+/** 本机玩家操控的那只（联机客人各自的"我"不一样） */
+function meSlime(w) {
+  return w.slimes.find((s) => s.isPlayer) || w.slimes[0];
 }
 
 function rankOf(w) {
@@ -484,7 +516,7 @@ function stepWorld(w, dt) {
 
   for (const s of w.slimes) {
     if (s.dead) continue;
-    if (!s.isPlayer) thinkAI(s, w, dt);
+    if (s.ctrl === "ai") thinkAI(s, w, dt);
     moveSlime(w, s, dt);
   }
   for (const s of w.slimes)

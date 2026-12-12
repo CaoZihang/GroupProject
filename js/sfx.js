@@ -80,11 +80,12 @@ function sfxNoise(dur, vol, freq, q, delay, f1) {
  * deny ready tick start win second third end lose
  */
 function sfx(name, s, delay) {
+  if (typeof netTapSfx === "function") netTapSfx(name, s); // 联机：房主把这条声音带给客人
   const c = SFX.ctx;
   if (!c || SFX.muted) return;
   let v = 1;
-  if (s && W && s !== W.slimes[0]) {
-    const p = W.slimes[0];
+  if (s && W && s !== meSlime(W)) {
+    const p = meSlime(W);
     v = clamp(0.35 - Math.hypot(s.x - p.x, s.y - p.y) * 0.7, 0, 0.35);
     if (v < 0.03) return;
   }
