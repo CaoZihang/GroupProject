@@ -77,7 +77,7 @@ function sfxNoise(dur, vol, freq, q, delay, f1) {
 /**
  * 播放一个音效。s 是引发它的黏菌：玩家自己的正常响，别的按距离压低。
  * 名字见下面 switch：eat biteHit biteHurt physarum coal shakeHit net stuck die
- * deny ready tick start podium win end lose
+ * deny ready tick start win second third end lose
  */
 function sfx(name, s, delay) {
   const c = SFX.ctx;
@@ -110,12 +110,15 @@ function sfx(name, s, delay) {
       sfxNoise(0.32, 0.3 * v, 500, 1.5, 0, 3200);
       sfxTone("triangle", 280, 880, 0.26, 0.2 * v);
       break;
-    case "coal": // 震落：低频轰
-      sfxTone("sine", 95, 38, 0.5, 0.7 * v);
-      sfxNoise(0.4, 0.4 * v, 180, 0.7);
+    case "coal": // 震落：低频轰。往下扫的音从高处起，笔记本喇叭才放得出
+      sfxTone("triangle", 392, 98, 0.45, 0.36 * v);
+      sfxTone("square", 196, 65, 0.3, 0.08 * v);
+      sfxTone("sine", 95, 38, 0.5, 0.45 * v); // 耳机上才听得到的超低频
+      sfxNoise(0.4, 0.35 * v, 500, 0.7, 0, 200);
       break;
     case "shakeHit": // 震落打中
-      sfxNoise(0.22, 0.4 * v, 800, 1, 0.04, 300);
+      sfxNoise(0.22, 0.9 * v, 800, 1, 0.04, 300);
+      sfxTone("triangle", 440, 220, 0.12, 0.18 * v, 0.04);
       break;
     case "net": // 黏网：黏腻的一下
       sfxTone("triangle", 520, 170, 0.22, 0.25 * v);
@@ -143,15 +146,24 @@ function sfx(name, s, delay) {
         sfxTone("triangle", f, f, 0.14, 0.22, (delay || 0) + i * 0.09),
       );
       break;
-    case "podium": // 第二、三名：三声上行
-      [523, 659, 784].forEach((f, i) =>
-        sfxTone("triangle", f, f, 0.18, 0.22, i * 0.11),
-      );
-      break;
-    case "win":
+    case "win": // 冠军：四声上行，落在明亮的和弦上
       [523, 659, 784, 1047].forEach((f, i) =>
-        sfxTone("triangle", f, f, 0.22, 0.24, i * 0.12),
+        sfxTone("triangle", f, f, 0.2, 0.24, i * 0.12),
       );
+      [523, 659, 784, 1047].forEach((f) =>
+        sfxTone("triangle", f, f, 0.7, 0.14, 0.5),
+      );
+      sfxNoise(0.5, 0.12, 6000, 0.8, 0.5); // 一点亮闪闪的沙沙声
+      break;
+    case "second": // 亚军：三声上行，尾音拖长，再叠一个高八度
+      [392, 523, 659].forEach((f, i) =>
+        sfxTone("triangle", f, f, i === 2 ? 0.45 : 0.18, 0.24, i * 0.13),
+      );
+      sfxTone("sine", 784, 784, 0.4, 0.1, 0.26);
+      break;
+    case "third": // 季军：两声上行，尾音拖长
+      sfxTone("triangle", 392, 392, 0.16, 0.24);
+      sfxTone("triangle", 523, 523, 0.4, 0.24, 0.13);
       break;
     case "end":
       [523, 392].forEach((f, i) =>
@@ -174,9 +186,10 @@ function sfxPick(key, k) {
     sfxTone("triangle", 587, 587, 0.09, 0.2 * k);
     sfxTone("triangle", 880, 880, 0.13, 0.2 * k, 0.07);
   } else if (key === "coal") {
-    // 壮：低而沉
-    sfxTone("sine", 165, 70, 0.28, 0.5 * k);
-    sfxTone("triangle", 196, 196, 0.16, 0.14 * k, 0.02);
+    // 壮：低而沉，一个八度往下滑。基音不能太低，否则笔记本喇叭放不出来
+    sfxTone("triangle", 392, 196, 0.3, 0.34 * k);
+    sfxTone("square", 196, 98, 0.18, 0.07 * k);
+    sfxNoise(0.08, 0.3 * k, 700, 1); // 开头敲一下
   } else {
     // 黏：拨一下
     sfxTone("triangle", 660, 330, 0.16, 0.22 * k);
@@ -215,10 +228,11 @@ function bgmInit() {
   BGM.gain.connect(SFX.master);
 }
 
-/** 开局：从头开始放 */
+/** 开始放音乐：已经在放就接着放，不从头来 */
 function bgmStart() {
   if (!SFX.ctx) return;
   bgmInit();
+  if (BGM.on) return;
   BGM.on = true;
   BGM.step = 0;
   BGM.next = SFX.ctx.currentTime + 0.1;

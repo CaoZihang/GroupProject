@@ -52,6 +52,8 @@
     background: rgba(244,239,224,0.74); backdrop-filter: blur(3px); }
   .overlay h1 { margin: 0 0 6px; font-size: 40px; letter-spacing: 4px; }
   .overlay p.sub { margin: 0 0 26px; font-size: 15px; color: rgba(42,38,24,0.7); }
+  #title h1 { font-size: 64px; letter-spacing: 10px; margin-bottom: 14px; }
+  #title .btn { margin-top: 6px; padding: 14px 44px; font-size: 20px; border-radius: 12px; }
   .cards { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
   .card { width: 226px; padding: 18px 18px 16px; border-radius: 16px; background: #fffdf6; cursor: pointer;
     border: 3px solid transparent; box-shadow: 0 6px 24px rgba(70,55,20,0.18); transition: transform 0.12s, border-color 0.12s; }
@@ -104,6 +106,12 @@
   <div id="skillDesc"></div>
   <div id="passive"></div>
   <div id="keys">移动鼠标：跟随<br>空格 / 左键：技能<br>Esc：暂停<br>M：音效开关</div>
+</div>
+
+<div id="title" class="overlay">
+  <h1>贪吃黏菌</h1>
+  <p class="sub">吃燕麦碎长大，咬比自己小的，躲比自己大的。<br>90 秒后质量最大的一只获胜。</p>
+  <button class="btn" id="beginBtn" type="button">开始游戏</button>
 </div>
 
 <div id="start" class="overlay">

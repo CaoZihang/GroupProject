@@ -26,9 +26,11 @@ const el = {
   endTable: $("endTable"),
   again: $("again"),
   mute: $("muteBtn"),
+  title: $("title"),
+  beginBtn: $("beginBtn"),
 };
 
-let state = "start"; // start | play | pause | end
+let state = "title"; // title | start | play | pause | end
 const mouse = { x: 0, y: 0, has: false };
 const me = () => W.slimes[0];
 
@@ -50,8 +52,16 @@ el.cards.querySelectorAll(".card").forEach((card) => {
   // 鼠标移到卡片上：轻响一下这个菌株自己的声音
   card.addEventListener("pointerenter", () => sfxPick(card.dataset.key, 0.45));
 });
-// 浏览器规定：先有一次点击或按键才允许出声。在选菌界面点任意位置即可
-el.start.addEventListener("pointerdown", sfxInit);
+/** 标题界面的“开始游戏”：浏览器规定要有这一次点击或按键才允许出声 */
+function beginGame() {
+  sfxInit();
+  bgmStart();
+  state = "start";
+  el.title.classList.add("hidden");
+  el.start.classList.remove("hidden");
+  canvas.focus();
+}
+el.beginBtn.addEventListener("click", beginGame);
 
 function showHud(on) {
   for (const k of ["rank", "timer", "side"])
@@ -89,6 +99,7 @@ function toStart() {
   el.start.classList.remove("hidden");
   conf.pieces = []; // 收掉上一局的彩带
   conf.g.clearRect(0, 0, conf.cv.width, conf.cv.height);
+  if (SFX.ctx) bgmStart(); // 打完一局回来：声音已经解锁，选菌界面直接放音乐
   canvas.focus(); // 让键盘事件落到页面上（嵌在别的页面里时尤其需要）
 }
 
@@ -104,7 +115,8 @@ function endRound() {
     : ["冠军！", "亚军！", "季军！"][place - 1] || `第 ${place} 名`;
   el.endTitle.className = podium ? "top" + place : "";
   bgmStop();
-  sfx(out ? "lose" : place === 1 ? "win" : podium ? "podium" : "end");
+  // 前三名各有一段结算音：冠军最热闹，亚军、季军依次简短
+  sfx(out ? "lose" : ["win", "second", "third"][place - 1] || "end");
   el.endSub.textContent =
     (W.reason === "time"
       ? "时间到，按质量排名"
@@ -243,6 +255,11 @@ function toggleMute() {
 }
 el.mute.addEventListener("click", toggleMute);
 window.addEventListener("keydown", (e) => {
+  if (state === "title" && (e.code === "Enter" || e.code === "Space")) {
+    e.preventDefault();
+    beginGame();
+    return;
+  }
   if (e.code === "KeyM") toggleMute();
   else if (e.code === "Space") {
     e.preventDefault();
@@ -294,7 +311,7 @@ function frame(now) {
   } else if (state === "end") {
     stepFx(W, dt);
     drawConfetti(dt);
-  } else if (state === "start") {
+  } else if (state === "start" || state === "title") {
     for (const s of W.slimes) updateBody(s, dt);
   }
   render(mouse, state === "play" || state === "pause");
@@ -304,4 +321,7 @@ function frame(now) {
 }
 
 toStart();
+state = "title"; // 第一次打开先停在标题界面
+el.start.classList.add("hidden");
+el.title.classList.remove("hidden");
 requestAnimationFrame(frame);
