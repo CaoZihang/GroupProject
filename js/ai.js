@@ -25,14 +25,11 @@ function thinkAI(s, w, dt) {
     my = s.y;
   const ready = s.cd <= 0 && s.windup <= 0 && s.stuckT <= 0;
 
-  // 煤绒菌：范围内有比自己大的，就震
+  // 煤绒菌：范围内有别的黏菌，就震
   if (s.key === "coal" && ready) {
     for (const o of w.slimes) {
       if (o === s || o.dead) continue;
-      if (
-        o.mass > s.mass &&
-        Math.hypot(o.x - mx, o.y - my) < CFG.SHAKE_RANGE + o.r - 0.02
-      ) {
+      if (Math.hypot(o.x - mx, o.y - my) < CFG.SHAKE_RANGE + o.r - 0.02) {
         useSkill(w, s);
         break;
       }
@@ -97,8 +94,8 @@ function thinkAI(s, w, dt) {
     if (s.mass > o.mass * CFG.BITE_RATIO) {
       if (o.shieldT <= 0 && o.stuckT <= 0)
         consider(o.x, o.y, o.mass * CFG.BITE_TAKE * hunt, 0.3, o);
-    } else if (s.key === "coal" && s.cd < 1 && o.mass > s.mass) {
-      // 煤绒菌靠近比自己大的，等冷却好了震它
+    } else if (s.key === "coal" && s.cd < 1) {
+      // 煤绒菌靠近其他黏菌，等冷却好了震它
       consider(
         o.x,
         o.y,

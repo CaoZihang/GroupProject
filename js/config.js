@@ -115,7 +115,7 @@ const STRAINS = [
     trailLife: 4.5,
     skill: {
       name: "震落",
-      desc: "震落比自己大的黏菌三成质量，单次最多震落自身的一半",
+      desc: "震落周围黏菌三成质量，单次最多震落自身的一半",
       cd: 12,
     },
     passive: "吃燕麦碎多长 10%",

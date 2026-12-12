@@ -228,7 +228,6 @@ function fireSkill(w, s) {
         dy = o.y - s.y,
         d = Math.hypot(dx, dy) || 1;
       if (d > CFG.SHAKE_RANGE + o.r) continue;
-      if (o.mass <= s.mass) continue; // 只震比自己大的
       // 目标越大震得越多，但单次最多震落自身质量的一半
       let drop = Math.min(o.mass * CFG.SHAKE_TAKE, s.mass * CFG.SHAKE_MAX_DROP);
       if (CFG.SKILL_NO_KILL)
