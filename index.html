@@ -89,6 +89,34 @@
   .btn { padding: 10px 26px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
   .btn:hover { filter: brightness(1.08); }
   #pause .box { font-size: 20px; font-weight: 700; }
+
+  /* ---------- 手机端（窄屏） ---------- */
+  @media (max-width: 768px) {
+    /* 排名榜收窄、字号缩小 */
+    #rank { left: 8px; top: 8px; width: 128px; padding: 6px 8px 4px; }
+    .row { font-size: 11px; padding: 3px 4px; column-gap: 4px; }
+    .row .dot { width: 8px; height: 8px; }
+    /* 倒计时缩小 */
+    #timer { top: 8px; font-size: 20px; padding: 2px 12px; }
+    /* 右侧信息面板整个收掉，只留一个圆形技能键放右下角 */
+    #side { right: 12px; left: auto; top: auto; bottom: 16px; width: auto; padding: 0;
+      background: transparent; box-shadow: none; }
+    #side h4, #strainName, #strainTag, #skillName, #skillDesc, #passive, #keys { display: none; }
+    #skillBtn { width: 76px; height: 76px; margin: 0; font-size: 32px; }
+    #skillBtn .sec { font-size: 22px; }
+    #muteBtn { top: auto; bottom: -8px; right: -8px; background: var(--panel); }
+    /* 标题与选菌界面 */
+    #title h1 { font-size: 40px; letter-spacing: 6px; }
+    .overlay h1 { font-size: 28px; letter-spacing: 2px; }
+    .overlay p.sub { font-size: 13px; margin-bottom: 16px; }
+    .card { width: 160px; padding: 12px; }
+    .card h2 { font-size: 17px; }
+    .card dl { font-size: 11px; line-height: 1.5; }
+    .card .sw { width: 40px; height: 40px; }
+    .box { min-width: 0; width: calc(100vw - 48px); padding: 16px 18px; }
+    .box table { font-size: 13px; }
+    .btn { padding: 10px 20px; font-size: 15px; }
+  }
 </style>
 </head>
 <body>
