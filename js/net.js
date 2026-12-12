@@ -6,7 +6,7 @@
  * 房主退出，联机结束；客人掉线，它的那只交给 AI。
  */
 const $id = (id) => document.getElementById(id);
-const SNAP_MS = 50; // 快照间隔
+const SNAP_MS = 33; // 快照间隔（碎块改事件制之后流量很小，30 张/秒更跟手）
 const NET = {
   mode: "solo", // solo | host | client
   room: "",
@@ -28,6 +28,7 @@ const NET = {
   recvAt: 0, // 客人：上一张快照到达的时刻
   gap: SNAP_MS, // 客人：实测的快照间隔
   crumbs: new Map(), // 客人：碎块 id → 碎块
+  seen: new Set(), // 房主：上一张快照里已有的碎块 id（增删事件靠和它对比）
 };
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
@@ -75,6 +76,7 @@ function netCleanup() {
   NET.players = [];
   NET.snd = [];
   NET.crumbs = new Map();
+  NET.seen = new Set();
   NET.joinRoom = null;
   NET.recvAt = 0;
   NET.joined = false;
@@ -348,6 +350,7 @@ function netStart() {
     if (p.conn) p.conn.slot = slots.findIndex((s) => s.pid === p.id);
   NET.snd = [];
   NET.snapAt = 0;
+  NET.seen = new Set(); // 新一局：所有碎块都当作新增发出去
   sendAll({
     t: "init",
     slimes: W.slimes.map((s, i) => ({
@@ -417,7 +420,6 @@ function netSnap() {
       r3(s.heading),
       r3(s.pulse),
     ]),
-    cr: [],
     nt: w.nets.map((n) => [
       r3(n.x),
       r3(n.y),
@@ -429,11 +431,31 @@ function netSnap() {
     fx: w.fx,
     snd: NET.snd,
   };
-  for (const p of w.piles)
-    for (const c of p.crumbs)
-      m.cr.push([c.id, r3(c.x), r3(c.y), r3(c.mass), r3(c.size)]);
-  for (const c of w.crumbs)
-    m.cr.push([c.id, r3(c.x), r3(c.y), r3(c.mass), r3(c.size)]);
+  // 碎块事件制：燕麦堆的碎块静止不动、咬合散出的带初速度自己衰减，
+  // 只在"新增/被吃掉"时通知客人，不再每张快照全量重发坐标
+  const cur = new Set(),
+    add = [];
+  const mark = (c, flying) => {
+    cur.add(c.id);
+    if (!NET.seen.has(c.id))
+      add.push([
+        c.id,
+        r3(c.x),
+        r3(c.y),
+        r3(c.size),
+        r3(c.mass),
+        flying ? r3(c.vx) : 0,
+        flying ? r3(c.vy) : 0,
+        flying ? r3(c.air) : 0,
+      ]);
+  };
+  for (const p of w.piles) for (const c of p.crumbs) mark(c, false);
+  for (const c of w.crumbs) mark(c, true);
+  const del = [];
+  for (const id of NET.seen) if (!cur.has(id)) del.push(id);
+  NET.seen = cur;
+  if (add.length) m.add = add;
+  if (del.length) m.del = del;
   NET.snd = [];
   if (w.over) {
     m.over = 1;
@@ -571,27 +593,23 @@ function netClientSnap(m) {
     }
     s.pulse = a[15];
   }
-  // 碎块：按 id 认领，新出现的建一个，被吃掉的删掉
-  const seen = new Set();
-  for (const a of m.cr) {
-    seen.add(a[0]);
-    let c = NET.crumbs.get(a[0]);
-    if (!c) {
-      c = mkCrumb(a[1], a[2], a[4], a[3], w.rnd);
+  // 碎块事件：新增的建一个（带初速度，本地漂移），删掉的是被吃掉的
+  if (m.add)
+    for (const a of m.add) {
+      if (NET.crumbs.has(a[0])) continue;
+      const c = mkCrumb(a[1], a[2], a[3], a[4], w.rnd);
       c.id = a[0];
-      c.x0 = a[1];
-      c.y0 = a[2];
+      c.vx = a[5];
+      c.vy = a[6];
+      c.air = a[7];
       NET.crumbs.set(a[0], c);
       w.crumbs.push(c);
-    } else {
-      c.x0 = c.x1;
-      c.y0 = c.y1;
     }
-    c.x1 = a[1];
-    c.y1 = a[2];
+  if (m.del) {
+    const del = new Set(m.del);
+    for (const id of del) NET.crumbs.delete(id);
+    w.crumbs = w.crumbs.filter((c) => !del.has(c.id));
   }
-  for (const c of w.crumbs) if (!seen.has(c.id)) NET.crumbs.delete(c.id);
-  w.crumbs = w.crumbs.filter((c) => seen.has(c.id));
   w.nets = m.nt.map((a) => ({
     x: a[0],
     y: a[1],
@@ -634,9 +652,19 @@ function netClientFrame(dt, now) {
     nearestFood(w, s);
     updateBody(s, dt);
   }
+  // 碎块本地漂移：和房主同一套衰减公式（纯视觉，吃没吃到以房主为准）
   for (const c of w.crumbs) {
-    c.x = lerp(c.x0, c.x1, a);
-    c.y = lerp(c.y0, c.y1, a);
+    if (c.air > 0) c.air -= dt;
+    c.x += c.vx * dt;
+    c.y += c.vy * dt;
+    const k = Math.exp(-dt * 5);
+    c.vx *= k;
+    c.vy *= k;
+    const d = Math.hypot(c.x, c.y);
+    if (d > 0.93) {
+      c.x *= 0.93 / d;
+      c.y *= 0.93 / d;
+    }
   }
   for (const n of w.nets) {
     n.t += dt;
