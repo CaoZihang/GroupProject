@@ -182,6 +182,14 @@ function netHostData(conn, m) {
   }
   const p = NET.players.find((q) => q.conn === conn);
   if (!p) return;
+  if (m.t === "key" && state === "lobby") {
+    // 房间里换菌株：同步给所有人
+    if (STRAINS.some((s) => s.key === m.key)) {
+      p.key = m.key;
+      lobbySync();
+    }
+    return;
+  }
   if (m.t === "again") {
     if (state === "end") netToLobby();
     return;
@@ -263,26 +271,35 @@ function netLobby() {
 
 function lobbyStrain() {
   const box = $id("myStrain");
-  if (NET.mode === "host") {
-    box.innerHTML =
-      '<span class="mine">我的菌株</span>' +
-      STRAINS.map(
-        (s) =>
-          `<button type="button" data-key="${s.key}" class="${s.key === NET.hostKey ? "on" : ""}">${s.name}</button>`,
-      ).join("");
-    box.querySelectorAll("button").forEach((b) =>
-      b.addEventListener("click", () => {
-        NET.hostKey = b.dataset.key;
-        sfxInit();
-        sfxPick(b.dataset.key, 0.45);
-        lobbySync();
-      }),
-    );
-  } else if (NET.myId < 0) {
+  if (NET.mode === "client" && NET.myId < 0) {
     box.innerHTML = '<span class="mine">正在加入…</span>';
-  } else {
-    box.innerHTML = `<span class="mine">你是 玩家${NET.myId + 1} · ${strainName(NET.myKey)}</span>`;
+    return;
   }
+  // 房主和已加入的客人都能在房间里换菌株：房主存本地，客人报给房主
+  const mine = NET.mode === "host" ? NET.hostKey : NET.myKey;
+  box.innerHTML =
+    '<span class="mine">我的菌株</span>' +
+    STRAINS.map(
+      (s) =>
+        `<button type="button" data-key="${s.key}" class="${s.key === mine ? "on" : ""}">${s.name}</button>`,
+    ).join("");
+  box.querySelectorAll("button").forEach((b) =>
+    b.addEventListener("click", () => {
+      const key = b.dataset.key;
+      if (key === mine) return;
+      sfxInit();
+      sfxPick(key, 0.45);
+      if (NET.mode === "host") {
+        NET.hostKey = key;
+        lobbyStrain();
+        lobbySync();
+      } else {
+        NET.myKey = key;
+        lobbyStrain();
+        if (NET.conn && NET.conn.open) NET.conn.send({ t: "key", key });
+      }
+    }),
+  );
 }
 
 function lobbyDraw(players, fill) {
