@@ -61,11 +61,11 @@ const CFG = {
   DASH_MUL: 2,
   SHAKE_RANGE: 0.24, // 震落的作用半径
   SHAKE_TAKE: 0.3, // 震落打掉的质量比例（掉成碎块，谁都能吃）
-  SHAKE_MAX_RATIO: 2.0, // 震落只对不超过自己这么多倍大的黏菌生效
+  SHAKE_MAX_DROP: 0.5, // 震落单次最多震落自身质量的这个比例
   CRUMB_AIR: 0.5, // 震落掉出的碎块落地前多久不能吃
   NET_RADIUS: 0.075, // 黏网半径
   NET_LIFE: 6, // 黏网存在多久
-  NET_STUCK: 2, // 碰网被粘住多久
+  NET_STUCK: 3, // 碰网被粘住多久
   NET_DEATH_STUCK: 3, // 咬死发网菌后被网住多久
 };
 
@@ -115,7 +115,7 @@ const STRAINS = [
     trailLife: 4.5,
     skill: {
       name: "震落",
-      desc: "震落比自己大、但不超过 2 倍的黏菌三成质量",
+      desc: "震落比自己大的黏菌三成质量，单次最多震落自身的一半",
       cd: 12,
     },
     passive: "吃燕麦碎多长 10%",
@@ -140,7 +140,7 @@ const STRAINS = [
     omega: 13,
     zeta: 0.5,
     trailLife: 6,
-    skill: { name: "黏网", desc: "在身后留一张网，碰到的被粘住 2 秒", cd: 6 },
+    skill: { name: "黏网", desc: "在身后留一张网，碰到的被粘住 3 秒", cd: 4 },
     passive: "出局时，咬死它的那只被网住 3 秒",
     play: "设陷阱、控场",
     pal: {
