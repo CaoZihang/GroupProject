@@ -187,7 +187,7 @@ function drawLabels(c, alive) {
     if (s.isPlayer) {
       c.fillStyle = BLUE;
       c.font = `700 15px ${FONT}`;
-      c.fillText("你", x, y - 9);
+      c.fillText(t("you"), x, y - 9);
       c.beginPath();
       c.moveTo(x - 6, y - 5);
       c.lineTo(x + 6, y - 5);

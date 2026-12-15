@@ -33,6 +33,7 @@ const el = {
   endTable: $("endTable"),
   again: $("again"),
   mute: $("muteBtn"),
+  lang: $("langBtn"),
 };
 
 let state = "title"; // title | net | lobby | start | play | pause | end
@@ -43,6 +44,8 @@ const me = () => meSlime(W);
 function showOverlay(name) {
   for (const k of ["title", "net", "lobby", "start", "pause", "end"])
     el[k].classList.toggle("hidden", k !== name);
+  // 语言切换只在标题页和选菌页出现
+  el.lang.classList.toggle("hidden", name !== "title" && name !== "start");
 }
 
 function showHud(on) {
@@ -56,23 +59,44 @@ function clearConfetti() {
 }
 
 // ---------- 开局：三张菌株卡片 ----------
-el.cards.innerHTML = STRAINS.map(
-  (s) => `
+function buildCards() {
+  el.cards.innerHTML = STRAINS.map(
+    (s) => `
   <div class="card" data-key="${s.key}">
     <div class="sw" style="background: radial-gradient(circle at 35% 35%, ${s.pal.core}, ${s.pal.mid} 55%, ${s.pal.edge})"></div>
-    <h2>${s.name}<small>${s.tag}</small></h2>
+    <h2>${strainT(s).name}<small>${strainT(s).tag}</small></h2>
     <dl>
-      <dt>主动</dt><dd>${s.skill.name}：${s.skill.desc}（冷却 ${s.skill.cd} 秒）</dd>
-      <dt>被动</dt><dd>${s.passive}</dd>
-      <dt>打法</dt><dd>${s.play}</dd>
+      <dt>${t("cSkill")}</dt><dd>${strainT(s).skill.name}${t("colon")}${strainT(s).skill.desc} ${t("cd", s.skill.cd)}</dd>
+      <dt>${t("cPassive")}</dt><dd>${strainT(s).passive}</dd>
+      <dt>${t("cPlay")}</dt><dd>${strainT(s).play}</dd>
     </dl>
   </div>`,
-).join("");
-el.cards.querySelectorAll(".card").forEach((card) => {
-  card.addEventListener("click", () => startRound(card.dataset.key));
-  // 鼠标移到卡片上：轻响一下这个菌株自己的声音
-  card.addEventListener("pointerenter", () => sfxPick(card.dataset.key, 0.45));
-});
+  ).join("");
+  el.cards.querySelectorAll(".card").forEach((card) => {
+    card.addEventListener("click", () => startRound(card.dataset.key));
+    // 鼠标移到卡片上：轻响一下这个菌株自己的声音
+    card.addEventListener("pointerenter", () =>
+      sfxPick(card.dataset.key, 0.45),
+    );
+  });
+}
+
+/** 选菌页底部那句话：带着房间码进来的提示先选菌株再加入 */
+function refreshStartSub() {
+  el.startSub.textContent = NET.joinRoom
+    ? t("joinPick", NET.joinRoom)
+    : t("pickStrain");
+}
+
+/** 切换语言后（i18n.js 调用）：重画菌株卡片和动态文字 */
+function onLangChange() {
+  buildCards();
+  refreshStartSub();
+  if (state === "title" || state === "start") {
+    W = newWorld("physarum"); // 背景里那局摆设也换成新语言的名字
+    el.titleMsg.textContent = "";
+  }
+}
 
 /** 标题界面的"开始游戏"：浏览器规定要有这一次点击或按键才允许出声 */
 function beginGame() {
@@ -80,7 +104,7 @@ function beginGame() {
   bgmStart();
   NET.joinRoom = null;
   state = "start";
-  el.startSub.textContent = "选一种菌株开始（点击卡片）";
+  refreshStartSub();
   showOverlay("start");
   canvas.focus();
 }
@@ -107,14 +131,15 @@ function enterPlay() {
   cooling = false;
   showOverlay(null);
   showHud(true);
-  const s = me().strain;
+  const s = strainT(me().strain);
   el.strainName.textContent = s.name;
   el.strainTag.textContent = s.tag;
-  el.skillIco.textContent = s.icon;
+  el.skillIco.textContent = me().strain.icon;
   el.skillName.textContent = s.skill.name;
   el.skillDesc.textContent = s.skill.desc;
-  el.passive.textContent = "被动：" + s.passive;
+  el.passive.textContent = t("passivePrefix") + s.passive;
   hudAt = 0;
+  guideStart(); // 新手提示：第一局才有
   canvas.focus();
 }
 
@@ -122,6 +147,7 @@ function enterPlay() {
 function toStart() {
   W = newWorld("physarum"); // 背景里放一局不动的当摆设
   state = "start";
+  guideHide();
   showHud(false);
   showOverlay("start");
   clearConfetti();
@@ -134,6 +160,7 @@ function toTitle() {
   if (typeof NET !== "undefined" && NET.mode !== "solo") netCleanup();
   W = newWorld("physarum");
   state = "title";
+  guideHide();
   showHud(false);
   showOverlay("title");
   clearConfetti();
@@ -143,33 +170,34 @@ function toTitle() {
 // ---------- 结算 ----------
 function endRound() {
   state = "end";
+  guideHide();
   if (NET.mode === "host") sendAll(netSnap()); // 把最终排名带给客人
   const p = me(),
     place = W.order.indexOf(p) + 1;
   const out = p.dead,
     podium = !out && place <= 3; // 玩家进了前三名
   el.endTitle.textContent = out
-    ? "你出局了"
-    : ["冠军！", "亚军！", "季军！"][place - 1] || `第 ${place} 名`;
+    ? t("youOut")
+    : [t("place1"), t("place2"), t("place3")][place - 1] || t("placeN", place);
   el.endTitle.className = podium ? "top" + place : "";
   bgmStop();
   // 前三名各有一段结算音：冠军最热闹，亚军、季军依次简短
   sfx(out ? "lose" : ["win", "second", "third"][place - 1] || "end");
   el.endSub.textContent =
     (W.reason === "time"
-      ? "时间到，按质量排名"
+      ? t("reasonTime")
       : W.reason === "last"
-        ? "场上只剩一只"
-        : `第 ${Math.ceil(p.deadAt)} 秒出局`) +
-    (out ? "" : ` · 第 ${place} 名`);
+        ? t("reasonLast")
+        : t("reasonOut", Math.ceil(p.deadAt))) +
+    (out ? "" : t("placeSuffix", place));
   const medal = ["🥇", "🥈", "🥉"],
-    placeName = ["冠军", "亚军", "季军"];
+    placeName = [t("m1"), t("m2"), t("m3")];
   el.endTable.innerHTML = W.order
     .map(
       (s, i) => `
     <tr class="${s.isPlayer ? "me" : ""} ${s.dead ? "dead" : ""} ${i < 3 ? "top r" + (i + 1) : ""}">
-      <td>${i < 3 ? medal[i] : i + 1}</td><td>${s.isPlayer ? "你" : s.name}${i < 3 ? `<span class="place">${placeName[i]}</span>` : ""}</td><td>${s.strain.name}</td>
-      <td>${s.dead ? "出局" : Math.round(s.mass)}</td>
+      <td>${i < 3 ? medal[i] : i + 1}</td><td>${s.isPlayer ? t("you") : s.name}${i < 3 ? `<span class="place">${placeName[i]}</span>` : ""}</td><td>${strainT(s.strain).name}</td>
+      <td>${s.dead ? t("out") : Math.round(s.mass)}</td>
     </tr>`,
     )
     .join("");
@@ -266,7 +294,7 @@ function updateHud(now) {
       const pct = s.dead ? 0 : Math.round((s.mass / top) * 100);
       return `<div class="row${s.isPlayer ? " me" : ""}${s.dead ? " dead" : ""}">
       <span class="no">${i + 1}</span><span class="dot" style="background:${s.strain.pal.mid}"></span>
-      <span class="nm">${s.isPlayer ? "你" : s.name}</span><span class="ms">${s.dead ? "出局" : Math.round(s.mass)}</span>
+      <span class="nm">${s.isPlayer ? t("you") : s.name}</span><span class="ms">${s.dead ? t("out") : Math.round(s.mass)}</span>
       <div class="bar"><i style="width:${pct}%;background:${s.strain.pal.mid}"></i></div>
     </div>`;
     })
@@ -316,13 +344,18 @@ function toggleMute() {
   canvas.focus();
 }
 el.mute.addEventListener("click", toggleMute);
+el.lang.addEventListener("click", () => {
+  LANG = LANG === "en" ? "zh" : "en";
+  applyLang();
+  canvas.focus();
+});
 
 /** 暂停：单人和房主有效；客人由房主的暂停消息带动（net.js） */
 function setPause(on) {
   if (on && state === "play") {
     state = "pause";
     $id("pauseHint").textContent =
-      NET.mode === "client" ? "房主已暂停" : "按 Esc 继续";
+      NET.mode === "client" ? t("hostPaused") : t("pauseHint");
     showOverlay("pause");
     bgmDuck(true);
     if (NET.mode === "host") sendAll({ t: "pause", on: true });
@@ -382,6 +415,7 @@ function frame(now) {
       if (W.over) endRound();
       else roundTick();
     }
+    guideTick(dt); // 新手提示
   } else if (state === "end") {
     stepFx(W, dt);
     drawConfetti(dt);

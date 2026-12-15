@@ -91,6 +91,15 @@ const STRAINS = [
     skill: { name: "冲刺", desc: "1 秒内速度翻倍", cd: 5 },
     passive: "移动快 15%",
     play: "抢食、追击、逃跑",
+    guide: "冲刺：1 秒内速度翻倍，追人或逃命时用", // 新手提示里的一句话
+    en: {
+      name: "Physarum",
+      tag: "Fast",
+      skill: { name: "Dash", desc: "Double speed for 1 second" },
+      passive: "Moves 15% faster",
+      play: "Forage, chase, flee",
+      guide: "Dash: double speed for 1 second — use it to chase or escape",
+    },
     pal: {
       core: "#fff7b8",
       mid: "#ffd426",
@@ -120,6 +129,19 @@ const STRAINS = [
     },
     passive: "吃燕麦碎多长 10%",
     play: "以小博大",
+    guide: "震落：把周围的黏菌震掉三成质量，掉出来的碎块谁都能吃",
+    en: {
+      name: "Coal Slime",
+      tag: "Tough",
+      skill: {
+        name: "Shake",
+        desc: "Shake 30% of the mass off nearby slimes (at most half your own mass)",
+      },
+      passive: "Gains 10% more from oat flakes",
+      play: "Punch above your weight",
+      guide:
+        "Shake: knock 30% of the mass off nearby slimes — anyone can eat the crumbs",
+    },
     pal: {
       core: "#55555f",
       mid: "#27272c",
@@ -143,6 +165,19 @@ const STRAINS = [
     skill: { name: "黏网", desc: "在身后留一张网，碰到的被粘住 3 秒", cd: 4 },
     passive: "出局时，咬死它的那只被网住 3 秒",
     play: "设陷阱、控场",
+    guide: "黏网：在身后留一张网，碰到的被粘住 3 秒",
+    en: {
+      name: "Net Slime",
+      tag: "Sticky",
+      skill: {
+        name: "Web",
+        desc: "Leave a web behind you; anything that touches it is stuck for 3 seconds",
+      },
+      passive: "When eliminated, whoever bit it is stuck for 3 seconds",
+      play: "Set traps, control the dish",
+      guide:
+        "Web: leave a web behind you — anything that touches it is stuck for 3 seconds",
+    },
     pal: {
       core: "#ffffff",
       mid: "#d6f3e2",
@@ -155,6 +190,9 @@ const STRAINS = [
     },
   },
 ];
+/** 当前语言下菌株的文字：英文在 en 里，中文就是菌株本身 */
+const strainT = (s) => (LANG === "en" ? s.en : s);
+
 // 明场下的配色修正
 const LIGHT_OVER = {
   physarum: {
@@ -203,6 +241,16 @@ const AI_NAMES = [
   "阿福",
   "豆包",
   "芝麻",
+];
+const AI_NAMES_EN = [
+  "Blob",
+  "Inky",
+  "Sticky",
+  "Ash",
+  "Spot",
+  "Lucky",
+  "Bean",
+  "Sesame",
 ];
 const BLUE = "#2f7bff";
 const FONT = '"Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif';

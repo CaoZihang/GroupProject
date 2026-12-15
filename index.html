@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>贪吃黏菌 · 规则原型</title>
+<title>Greedy Slime · Rules Prototype</title>
 <style>
   :root { --blue: #2f7bff; --ink: #2a2618; --panel: rgba(255,253,246,0.88); }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cfc9b9; color: var(--ink);
@@ -46,6 +46,20 @@
   #muteBtn { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px;
     background: transparent; font-size: 16px; line-height: 1; cursor: pointer; }
   #muteBtn:hover { background: rgba(42,38,24,0.1); }
+
+  /* 新手提示：开局头几秒在底部给一句话（不挡点击） */
+  #guide { left: 12px; right: 12px; bottom: 18px; margin: 0 auto; width: fit-content; max-width: 620px;
+    padding: 9px 18px; font-size: 15px; line-height: 1.5; text-align: center; pointer-events: none; }
+  #guide b { color: var(--blue); }
+  #guide .ring { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%;
+    border: 2px solid rgba(255,80,60,0.75); box-shadow: 0 0 6px rgba(255,60,40,0.8); vertical-align: -1px; }
+
+  /* 标题页、选菌页右上角的语言切换 */
+  #langBtn { position: fixed; top: 14px; right: 14px; z-index: 5; padding: 6px 16px; font-size: 14px; }
+  /* 英文标题和卡片标签比中文长：字距收窄、标签列加宽 */
+  html[lang="en"] .overlay h1, html[lang="en"] #title h1 { letter-spacing: 2px; }
+  html[lang="en"] .card dt { width: 58px; }
+  html[lang="en"] .card dd { margin-left: 64px; }
 
   /* 盖在画面上的整屏面板 */
   .overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -146,6 +160,12 @@
     #lobby .box { min-width: 0; }
     #qr svg { width: 140px; height: 140px; }
     #roomIn { width: 140px; font-size: 18px; }
+    /* 手机竖屏：技能键在左下角，提示放到它上面 */
+    #guide { bottom: 104px; font-size: 13px; padding: 7px 14px; }
+  }
+  /* 手机横屏：技能键在左下角，提示放到它右边 */
+  @media (max-height: 480px) {
+    #guide { bottom: 14px; left: 110px; right: 110px; max-width: none; }
   }
 </style>
 </head>
@@ -153,42 +173,47 @@
 <canvas id="c" tabindex="0"></canvas>
 <canvas id="confetti"></canvas>
 
-<div id="rank" class="panel hidden"><h4>排名</h4><div id="rankRows"></div></div>
+<div id="rank" class="panel hidden"><h4 data-i18n="rank">RANKING</h4><div id="rankRows"></div></div>
 <div id="timer" class="panel hidden">90</div>
 <div id="side" class="panel hidden">
-  <h4>你的菌株</h4>
-  <button id="muteBtn" type="button" aria-label="音效开关" title="音效开关（M）">🔊</button>
+  <h4 data-i18n="yourStrain">YOUR SLIME</h4>
+  <button id="muteBtn" type="button" aria-label="Sound on/off (M)" title="Sound on/off (M)" data-i18n-label="muteLabel">🔊</button>
   <div><span id="strainName"></span><span id="strainTag"></span></div>
-  <button id="skillBtn" type="button" aria-label="放技能"><span class="cd"></span><span class="sec" id="skillSec"></span><span id="skillIco"></span></button>
+  <button id="skillBtn" type="button" aria-label="Use skill" data-i18n-label="skillLabel"><span class="cd"></span><span class="sec" id="skillSec"></span><span id="skillIco"></span></button>
   <div id="skillName"></div>
   <div id="skillDesc"></div>
   <div id="passive"></div>
-  <div id="keys">移动鼠标：跟随<br>空格 / 左键：技能<br>Esc：暂停<br>M：音效开关</div>
+  <div id="keys" data-i18n="keys">Mouse: move<br>Space / Left click: skill<br>Esc: pause<br>M: sound</div>
 </div>
 
+<div id="guide" class="panel hidden" aria-live="polite"></div>
+
+<!-- 语言切换：只在标题页和选菌页出现（main.js 的 showOverlay 控制） -->
+<button class="btn ghost langBtn" id="langBtn" type="button">中文</button>
+
 <div id="title" class="overlay">
-  <h1>贪吃黏菌</h1>
-  <p class="sub">吃燕麦碎长大，咬比自己小的，躲比自己大的。<br>90 秒后质量最大的一只获胜。</p>
+  <h1 data-i18n="gameName">Greedy Slime</h1>
+  <p class="sub" data-i18n="titleSub">Eat oat flakes to grow. Bite smaller slimes, flee from bigger ones.<br>After 90 seconds, the heaviest slime wins.</p>
   <div class="row2">
-    <button class="btn" id="beginBtn" type="button">开始游戏</button>
-    <button class="btn ghost" id="netBtn" type="button">联机对战</button>
+    <button class="btn" id="beginBtn" type="button" data-i18n="begin">Start Game</button>
+    <button class="btn ghost" id="netBtn" type="button" data-i18n="netBtn">Multiplayer</button>
   </div>
   <p id="titleMsg"></p>
 </div>
 
 <div id="net" class="overlay hidden">
   <div class="box">
-    <h1 style="font-size:26px;letter-spacing:2px;margin-bottom:4px">联机对战</h1>
-    <p class="sub" style="margin-bottom:18px">同一个房间码，最多 6 人。房主退出，联机结束。<br>请确保所有设备连在同一个 WiFi 下。</p>
+    <h1 style="font-size:26px;letter-spacing:2px;margin-bottom:4px" data-i18n="netTitle">Multiplayer</h1>
+    <p class="sub" style="margin-bottom:18px" data-i18n="netSub">One room code, up to 6 players. If the host leaves, the match ends.<br>Make sure every device is on the same WiFi.</p>
     <div class="row2">
-      <button class="btn" id="hostBtn" type="button">创建房间（我当房主）</button>
+      <button class="btn" id="hostBtn" type="button" data-i18n="hostBtn">Create Room (I'll host)</button>
     </div>
     <div class="row2">
-      <input id="roomIn" type="text" maxlength="6" placeholder="房间码" autocomplete="off">
-      <button class="btn ghost" id="joinBtn" type="button">加入房间</button>
+      <input id="roomIn" type="text" maxlength="6" placeholder="Room code" data-i18n-ph="roomPh" autocomplete="off">
+      <button class="btn ghost" id="joinBtn" type="button" data-i18n="joinBtn">Join Room</button>
     </div>
     <p class="msg" id="netMsg"></p>
-    <p class="sub" style="margin-top:4px"><a href="javascript:void 0" id="netBack" style="color:var(--blue)">返回</a></p>
+    <p class="sub" style="margin-top:4px"><a href="javascript:void 0" id="netBack" style="color:var(--blue)" data-i18n="back">Back</a></p>
   </div>
 </div>
 
@@ -198,40 +223,41 @@
     <div id="qrBox">
       <div id="qr"></div>
       <div id="lobbyUrl"></div>
-      <p class="sub" style="margin:8px 0 0">同伴扫码或输入房间码加入（需连同一个 WiFi）</p>
+      <p class="sub" style="margin:8px 0 0" data-i18n="qrHint">Friends can scan the code or type the room code to join (same WiFi required)</p>
     </div>
     <div id="myStrain"></div>
     <div id="lobbyList"></div>
-    <label id="fillRow"><input type="checkbox" id="fillChk" checked>不足 6 只时用 AI 补位</label>
+    <label id="fillRow"><input type="checkbox" id="fillChk" checked><span data-i18n="fill">Fill with AI when fewer than 6</span></label>
     <div class="row2" style="display:flex;gap:12px;justify-content:center">
-      <button class="btn" id="goBtn" type="button">开始对局</button>
-      <button class="btn ghost" id="leaveBtn" type="button">离开房间</button>
+      <button class="btn" id="goBtn" type="button" data-i18n="go">Start Match</button>
+      <button class="btn ghost" id="leaveBtn" type="button" data-i18n="leave">Leave Room</button>
     </div>
     <p class="msg" id="lobbyMsg"></p>
   </div>
 </div>
 
-<div id="start" class="overlay">
-  <h1>贪吃黏菌</h1>
-  <p class="sub">吃燕麦碎长大，咬比自己小的，躲比自己大的。90 秒后质量最大的一只获胜。</p>
+<div id="start" class="overlay hidden">
+  <h1 data-i18n="gameName">Greedy Slime</h1>
+  <p class="sub" data-i18n="startSub">Eat oat flakes to grow. Bite smaller slimes, flee from bigger ones. The heaviest slime wins after 90 seconds.</p>
   <div class="cards" id="cards"></div>
-  <p class="sub" id="startSub" style="margin-top:22px">选一种菌株开始（点击卡片）</p>
+  <p class="sub" id="startSub" style="margin-top:22px" data-i18n="pickStrain">Pick a slime to start (click a card)</p>
 </div>
 
-<div id="pause" class="overlay hidden"><div class="box">已暂停<br><span id="pauseHint" style="font-size:13px;font-weight:400;color:rgba(42,38,24,0.6)">按 Esc 继续</span></div></div>
+<div id="pause" class="overlay hidden"><div class="box"><span data-i18n="paused">Paused</span><br><span id="pauseHint" data-i18n="pauseHint" style="font-size:13px;font-weight:400;color:rgba(42,38,24,0.6)">Press Esc to resume</span></div></div>
 
 <div id="end" class="overlay hidden">
   <div class="box">
     <h1 id="endTitle" style="font-size:32px;letter-spacing:2px"></h1>
     <p class="sub" id="endSub" style="margin:6px 0 0"></p>
     <table id="endTable"></table>
-    <button class="btn" id="again" type="button">再来一局</button>
-    <p class="sub" style="margin:12px 0 0;font-size:12px">或按 Enter</p>
+    <button class="btn" id="again" type="button" data-i18n="again">Play Again</button>
+    <p class="sub" style="margin:12px 0 0;font-size:12px" data-i18n="orEnter">or press Enter</p>
   </div>
 </div>
 
 <script src="js/lib/peerjs.min.js"></script>
 <script src="js/lib/qrcode.js"></script>
+<script src="js/i18n.js"></script>
 <script src="js/config.js"></script>
 <script src="js/body.js"></script>
 <script src="js/world.js"></script>
@@ -239,6 +265,7 @@
 <script src="js/draw.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/sfx.js"></script>
+<script src="js/guide.js"></script>
 <script src="js/main.js"></script>
 <script src="js/net.js"></script>
 </body>

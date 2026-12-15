@@ -32,7 +32,7 @@ const NET = {
 };
 
 const r3 = (v) => Math.round(v * 1000) / 1000;
-const strainName = (key) => STRAINS.find((s) => s.key === key).name;
+const strainName = (key) => strainT(STRAINS.find((s) => s.key === key)).name;
 const peerIdOf = (room) => "slime-" + room;
 const roomUrl = (room) => location.href.split(/[?#]/)[0] + "?room=" + room;
 const netMsg = (t) => ($id("netMsg").textContent = t);
@@ -118,8 +118,8 @@ function netHost() {
   NET.room = room;
   NET.myId = 0;
   NET.fill = $id("fillChk").checked;
-  NET.players = [{ id: 0, name: "房主", key: NET.hostKey, conn: null }];
-  netMsg("正在创建房间…");
+  NET.players = [{ id: 0, name: t("host"), key: NET.hostKey, conn: null }];
+  netMsg(t("creating"));
   let opened = false;
   const peer = new Peer(peerIdOf(room));
   NET.peer = peer;
@@ -141,9 +141,9 @@ function netHost() {
       killPeer(peer);
       NET.peer = null;
       NET.mode = "solo";
-      netMsg("创建失败：" + e.type);
+      netMsg(t("createFail", e.type));
     } else {
-      lobbyMsg("和信令服务器的连接出了点问题：" + e.type);
+      lobbyMsg(t("signalProblem", e.type));
     }
   });
 }
@@ -177,7 +177,7 @@ function netHostData(conn, m) {
     while (NET.players.some((p) => p.id === id)) id++;
     conn.slot = id;
     const key = STRAINS.some((s) => s.key === m.key) ? m.key : "physarum";
-    NET.players.push({ id, name: "玩家" + (id + 1), key, conn });
+    NET.players.push({ id, name: t("player", id + 1), key, conn });
     conn.send({ t: "welcome", id, room: NET.room });
     lobbySync();
     return;
@@ -214,7 +214,7 @@ function netJoin(room, key) {
   NET.joined = false;
   NET.conn = null;
   netLobby();
-  lobbyMsg("正在连接房主…");
+  lobbyMsg(t("connecting"));
   const peer = new Peer();
   NET.peer = peer;
   peer.on("open", () => {
@@ -222,17 +222,16 @@ function netJoin(room, key) {
     NET.conn = conn;
     conn.on("open", () => conn.send({ t: "hello", key }));
     conn.on("data", netClientData);
-    conn.on("close", () => netLost("和房主的连接中断了，联机结束"));
-    conn.on("error", () => netLost("和房主的连接中断了，联机结束"));
+    conn.on("close", () => netLost(t("lost")));
+    conn.on("error", () => netLost(t("lost")));
   });
   peer.on("disconnected", () => peer.reconnect());
   peer.on("error", (e) => {
     if (NET.peer !== peer) return; // 已经离开这个房间了
     // 进了房间以后，信令连接抖动由上面的自动重连处理，对局的数据通道不受影响，不能把人踢出去
     if (NET.joined) return;
-    if (e.type === "peer-unavailable")
-      netFail("房间 " + room + " 不存在，或房主不在线");
-    else netFail("连接失败（" + e.type + "）");
+    if (e.type === "peer-unavailable") netFail(t("noRoom", room));
+    else netFail(t("connectFail", e.type));
   });
 }
 
@@ -249,7 +248,7 @@ function netLobby() {
   $id("qrBox").classList.toggle("hidden", !host);
   $id("fillRow").classList.toggle("hidden", !host);
   $id("goBtn").classList.toggle("hidden", !host);
-  $id("lobbyTitle").textContent = "房间 " + NET.room;
+  $id("lobbyTitle").textContent = t("room", NET.room);
   $id("lobbyList").innerHTML = "";
   lobbyMsg("");
   lobbyStrain();
@@ -262,28 +261,27 @@ function netLobby() {
     $id("qr").innerHTML = qr.createSvgTag({
       cellSize: 4,
       margin: 2,
-      alt: "加入房间的二维码",
+      alt: t("qrAlt"),
     });
-    if (location.protocol === "file:")
-      lobbyMsg(
-        "现在是直接打开的本地文件，扫码和链接同伴打不开；联机要用部署后的网址",
-      );
+    if (location.protocol === "file:") lobbyMsg(t("fileWarn"));
   }
 }
 
 function lobbyStrain() {
   const box = $id("myStrain");
   if (NET.mode === "client" && NET.myId < 0) {
-    box.innerHTML = '<span class="mine">正在加入…</span>';
+    box.innerHTML = '<span class="mine">' + t("joining") + "</span>";
     return;
   }
   // 房主和已加入的客人都能在房间里换菌株：房主存本地，客人报给房主
   const mine = NET.mode === "host" ? NET.hostKey : NET.myKey;
   box.innerHTML =
-    '<span class="mine">我的菌株</span>' +
+    '<span class="mine">' +
+    t("myStrain") +
+    "</span>" +
     STRAINS.map(
       (s) =>
-        `<button type="button" data-key="${s.key}" class="${s.key === mine ? "on" : ""}">${s.name}</button>`,
+        `<button type="button" data-key="${s.key}" class="${s.key === mine ? "on" : ""}">${strainT(s).name}</button>`,
     ).join("");
   box.querySelectorAll("button").forEach((b) =>
     b.addEventListener("click", () => {
@@ -310,12 +308,12 @@ function lobbyDraw(players, fill) {
     .sort((a, b) => a.id - b.id) // 按编号排：有人退出后加入顺序和编号对不上
     .map(
       (p) =>
-        `<div class="pl"><span>${p.id + 1} · ${p.name}${p.id === NET.myId ? "（你）" : ""}</span><b>${strainName(p.key)}</b></div>`,
+        `<div class="pl"><span>${p.id + 1} · ${p.name}${p.id === NET.myId ? t("youSuffix") : ""}</span><b>${strainName(p.key)}</b></div>`,
     )
     .join("");
   const rest = CFG.N_SLIMES - players.length;
   if (fill && rest > 0)
-    html += `<div class="pl ai"><span>其余 ${rest} 只</span><b>AI 补位</b></div>`;
+    html += `<div class="pl ai"><span>${t("restN", rest)}</span><b>${t("aiFill")}</b></div>`;
   $id("lobbyList").innerHTML = html;
 }
 
@@ -343,8 +341,7 @@ function netStart() {
   if (NET.fill)
     while (slots.length < CFG.N_SLIMES)
       slots.push({ key: null, name: null, human: false });
-  if (slots.length < 2)
-    return lobbyMsg("至少要有 2 只：等一位同伴加入，或勾上 AI 补位");
+  if (slots.length < 2) return lobbyMsg(t("needTwo"));
   W = newWorldRoster(slots);
   for (const p of NET.players)
     if (p.conn) p.conn.slot = slots.findIndex((s) => s.pid === p.id);
@@ -481,7 +478,7 @@ function netClientData(m) {
       NET.myId = m.id;
       NET.joined = true;
       lobbyStrain();
-      lobbyMsg("等待房主开始…");
+      lobbyMsg(t("waitHost"));
       break;
     case "lobby":
       if (state !== "lobby") {
@@ -493,7 +490,7 @@ function netClientData(m) {
         if (SFX.ctx) bgmStart();
       }
       lobbyDraw(m.players, m.fill);
-      lobbyMsg("等待房主开始…");
+      lobbyMsg(t("waitHost"));
       break;
     case "init":
       netClientInit(m);
@@ -505,13 +502,13 @@ function netClientData(m) {
       setPause(!!m.on);
       break;
     case "busy":
-      netFail("对局已经开始，等房主回到房间后再试");
+      netFail(t("busy"));
       break;
     case "full":
-      netFail("房间已满（最多 6 人）");
+      netFail(t("full"));
       break;
     case "bye":
-      netLost("房主已退出，联机结束");
+      netLost(t("hostLeft"));
       break;
   }
 }
@@ -706,11 +703,11 @@ $id("netBack").addEventListener("click", toTitle);
 $id("hostBtn").addEventListener("click", netHost);
 $id("joinBtn").addEventListener("click", () => {
   const room = $id("roomIn").value.trim().toUpperCase();
-  if (!/^[A-Z0-9]{6}$/.test(room)) return netMsg("请输入 6 位房间码");
+  if (!/^[A-Z0-9]{6}$/.test(room)) return netMsg(t("badCode"));
   NET.joinRoom = room;
   state = "start";
   showOverlay("start");
-  $id("startSub").textContent = "加入房间 " + room + "：选一种菌株";
+  refreshStartSub();
 });
 $id("roomIn").addEventListener("keydown", (e) => {
   if (e.key === "Enter") $id("joinBtn").click();
@@ -742,6 +739,8 @@ if (typeof Peer === "undefined" || typeof qrcode === "undefined")
     NET.joinRoom = scan.toUpperCase();
     state = "start";
     showOverlay("start");
-    $id("startSub").textContent = "加入房间 " + NET.joinRoom + "：选一种菌株";
+    refreshStartSub();
   }
 }
+
+applyLang(); // 所有脚本都加载完了：默认英文，页面上的文字按当前语言刷一遍

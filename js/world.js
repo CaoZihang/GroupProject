@@ -54,7 +54,7 @@ function makePile(w, x, y) {
 
 /** 单人一局：玩家在正上方，6 只沿圆周等距排开；三种菌株各 2 只（玩家选的那种 AI 只有 1 只） */
 function newWorld(playerKey) {
-  const slots = [{ key: playerKey, name: "你", human: true }];
+  const slots = [{ key: playerKey, name: t("you"), human: true }];
   while (slots.length < CFG.N_SLIMES)
     slots.push({ key: null, name: null, human: false }); // 其余 5 只由 AI 补满
   return newWorldRoster(slots);
@@ -82,7 +82,7 @@ function newWorldRoster(slots) {
     rnd,
     multi: slots.filter((s) => s.human).length > 1,
   };
-  const names = shuffle(AI_NAMES.slice(), rnd);
+  const names = shuffle((LANG === "en" ? AI_NAMES_EN : AI_NAMES).slice(), rnd);
   const count = {};
   for (const st of STRAINS) count[st.key] = 0;
   for (const sl of slots) if (sl.human) count[sl.key]++;
@@ -254,7 +254,8 @@ function fireSkill(w, s) {
       const dx = o.x - s.x,
         dy = o.y - s.y,
         d = Math.hypot(dx, dy) || 1;
-      if (d > CFG.SHAKE_RANGE + o.r) continue;
+      // 范围从身体边缘算：自己越大，震得越宽
+      if (d > s.r + CFG.SHAKE_RANGE + o.r) continue;
       // 目标越大震得越多，但单次最多震落自身质量的一半
       let drop = Math.min(o.mass * CFG.SHAKE_TAKE, s.mass * CFG.SHAKE_MAX_DROP);
       if (CFG.SKILL_NO_KILL)
@@ -280,7 +281,7 @@ function fireSkill(w, s) {
       x: s.x,
       y: s.y,
       r0: s.r,
-      r1: CFG.SHAKE_RANGE,
+      r1: s.r + CFG.SHAKE_RANGE,
       color: "rgba(255,138,60,0.9)",
       lw: 0.014,
       life: 0.4,

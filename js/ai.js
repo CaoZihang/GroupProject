@@ -29,7 +29,7 @@ function thinkAI(s, w, dt) {
   if (s.key === "coal" && ready) {
     for (const o of w.slimes) {
       if (o === s || o.dead) continue;
-      if (Math.hypot(o.x - mx, o.y - my) < CFG.SHAKE_RANGE + o.r - 0.02) {
+      if (Math.hypot(o.x - mx, o.y - my) < s.r + CFG.SHAKE_RANGE + o.r - 0.02) {
         useSkill(w, s);
         break;
       }
