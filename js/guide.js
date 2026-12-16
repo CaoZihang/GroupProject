@@ -1,13 +1,12 @@
 "use strict";
 /*
- * 贪吃黏菌 · 开局演示
- * 第一次单人开局前，先用同一套规则和画面自动演一遍：移动 → 吃 → 技能 → 咬 → 躲。
- * 玩家不用操作，看完（或点"跳过"）直接进正式对局；联机不演示。
+ * 贪吃黏菌 · 玩法演示
+ * 标题界面的"玩法演示"按钮：用同一套规则和画面自动演一遍：移动 → 吃 → 技能 → 咬 → 躲。
+ * 玩家不用操作，看完（或点"跳过"、按 Esc）回标题界面。
  * 演示里玩家的黏菌由脚本代替鼠标，其他黏菌按剧本走（ctrl = "demo"，不走 AI）。
  */
 const DEMO = {
-  seen: false, // 本次打开页面已经演示过
-  key: "physarum", // 玩家选的菌株
+  key: "physarum", // 演示用的菌株
   i: 0, // 现在是第几步
   t: 0, // 这一步已经过了多久
   mouse: { x: 0, y: 0, has: true }, // 假指针：画面用它画蓝色指针和虚线
@@ -26,6 +25,8 @@ const DEMO = {
   done: false, // 这一步的示范动作已经做完
   hold: 0, // 做完后还剩多久换下一步
   touch: window.matchMedia("(pointer: coarse)").matches, // 用手还是用鼠标
+  padX: 0,
+  padY: 0, // 触屏版演示：摇杆往哪边推、推多远（-1 ~ 1）
 };
 /*
  * 每一步分三段：
@@ -115,9 +116,18 @@ function demoNearestCrumb(pile, s) {
   return best;
 }
 
+/** 触屏版演示：摇杆往黏菌要去的方向推（和游戏里一样：推得越远走得越快） */
+function demoPad(p) {
+  const dx = p.aimX - p.x,
+    dy = p.aimY - p.y,
+    d = Math.hypot(dx, dy) || 1,
+    k = Math.min(1, d / STICK_REACH);
+  DEMO.padX = (dx / d) * k;
+  DEMO.padY = (dy / d) * k;
+}
+
 /** 开一局专门用来演示的世界 */
 function demoStart(key) {
-  DEMO.seen = true;
   DEMO.key = key;
   const w = (W = newWorld(key));
   const p = me();
@@ -170,12 +180,17 @@ function demoNext() {
   DEMO.pressed = false;
   DEMO.done = false;
   if (DEMO.i >= DEMO_STEPS.length) return demoEnd();
+  document.getElementById("skillBtn").classList.remove("demoTap");
   const st = DEMO_STEPS[DEMO.i];
   DEMO.hold = st.hold;
   DEMO.m0 = me().mass;
   // 底部字幕：这一步怎么做（触屏放技能的说法不一样）
   document.getElementById("demoCap").textContent = t(
-    st.id === "skill" && DEMO.touch ? "dSkillHowTouch" : st.how,
+    st.id === "skill" && DEMO.touch
+      ? "dSkillHowTouch"
+      : st.id === "move" && DEMO.touch
+        ? "dMoveHowTouch"
+        : st.how,
   );
   // 技能那一步：把技能键亮出来，一闪一闪地提示"按这里"
   document.getElementById("side").classList.toggle("hidden", st.id !== "skill");
@@ -184,15 +199,12 @@ function demoNext() {
     .classList.toggle("demoHot", st.id === "skill");
 }
 
-/** 演示结束（或被跳过）：正式开局 */
+/** 演示结束（或被跳过）：回标题界面 */
 function demoEnd() {
   document.getElementById("demoBar").classList.add("hidden");
   document.getElementById("side").classList.add("hidden");
-  document.getElementById("skillBtn").classList.remove("demoHot");
-  W = newWorld(DEMO.key);
-  sfx("start", null, 0.22);
-  bgmStart();
-  enterPlay();
+  document.getElementById("skillBtn").classList.remove("demoHot", "demoTap");
+  toTitle();
 }
 
 function demoSkip() {
@@ -215,6 +227,7 @@ function demoTick(dt) {
     for (const s of w.slimes) updateBody(s, dt);
     DEMO.mouse.x = CX + p.aimX * RP;
     DEMO.mouse.y = CY + p.aimY * RP;
+    demoPad(p);
     return;
   }
 
@@ -252,7 +265,13 @@ function demoTick(dt) {
         useSkill(w, p);
         DEMO.pressed = true;
         DEMO.pressAt = DEMO.t;
+        // 触屏：技能键上点一下（按键一缩、手指一闪），不再闪"按这里"
+        const b = document.getElementById("skillBtn");
+        b.classList.remove("demoHot");
+        b.classList.add("demoTap");
       }
+    } else if (DEMO.t - DEMO.pressAt > 0.7) {
+      document.getElementById("skillBtn").classList.remove("demoTap");
     }
   } else if (st.id === "bite") {
     // 咬到一口就停，不追着咬（咬死就没得演示了）
@@ -290,6 +309,7 @@ function demoTick(dt) {
     p.aimX = p.x + (ax / l2) * 0.5;
     p.aimY = p.y + (ay / l2) * 0.5;
   }
+  demoPad(p);
 
   // 小的那只：玩家靠近了才慢慢躲（指针离得近，所以走得慢）
   const dp = Math.hypot(prey.x - p.x, prey.y - p.y) || 1;
@@ -386,8 +406,9 @@ function demoDraw() {
     c.lineTo(fx, ay + 3);
     c.closePath();
     c.fill();
-  } else if (st.id === "skill") {
+  } else if (st.id === "skill" && !DEMO.touch) {
     // 按键提示：放在黏菌下方；按下之前一鼓一鼓地提醒，按下时变蓝
+    // （触屏不画：右下角就是技能键本身，闪的是它）
     const down = DEMO.pressed && DEMO.t - DEMO.pressAt < 0.8;
     demoPill(
       c,

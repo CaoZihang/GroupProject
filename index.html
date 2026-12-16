@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Greedy Slime · Rules Prototype</title>
 <style>
   :root { --blue: #2f7bff; --ink: #2a2618; --panel: rgba(255,253,246,0.88); }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cfc9b9; color: var(--ink);
-    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; user-select: none; }
+    font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; user-select: none; -webkit-user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; touch-action: none; outline: none; }
   .hidden { display: none !important; }
   .panel { position: fixed; background: var(--panel); border-radius: 14px; box-shadow: 0 6px 24px rgba(70,55,20,0.18); }
@@ -56,6 +57,50 @@
   /* 演示到技能那一步：技能键一闪一闪地提示"按这里" */
   #skillBtn.demoHot { animation: demoHot 0.6s ease-in-out infinite alternate; }
   @keyframes demoHot { from { box-shadow: 0 0 0 0 rgba(47,123,255,0.7); } to { box-shadow: 0 0 0 12px rgba(47,123,255,0); } }
+
+  /* ---------- 触屏：左摇杆 + 右下技能键 + 右上暂停（body.touch 由 main.js 按最近一次输入切换） ---------- */
+  #stick { position: fixed; left: 0; top: 0; z-index: 4; width: 112px; height: 112px; margin: -56px 0 0 -56px; border-radius: 50%;
+    background: rgba(42,38,24,0.10); border: 2px solid rgba(42,38,24,0.25); pointer-events: none; }
+  #stick.idle { left: calc(104px + env(safe-area-inset-left)); top: calc(100% - 104px); opacity: 0.45; } /* 没按的时候：淡淡地摆在左下角 */
+  #stickKnob { position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px; border-radius: 50%;
+    background: rgba(47,123,255,0.6); border: 2px solid #fff; box-sizing: border-box; }
+  /* 演示（触屏）：摇杆摆在左下角并看得清；一根手指按住摇杆头；按技能键时手指点一下 */
+  #stick.idle.demo { opacity: 1; }
+  #stick.demo #stickKnob::after { content: ""; position: absolute; inset: -7px; border-radius: 50%; background: rgba(255,255,255,0.4);
+    border: 2px solid rgba(42,38,24,0.4); opacity: 0; transition: opacity 0.15s; }
+  #stick.demo.on #stickKnob::after { opacity: 1; }
+  #skillBtn.demoTap { transform: scale(0.92); }
+  #skillBtn.demoTap::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: rgba(255,255,255,0.55);
+    border: 2px solid rgba(42,38,24,0.4); animation: demoTap 0.7s ease-out forwards; }
+  @keyframes demoTap { 0% { opacity: 0; transform: scale(1.5); } 25% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; } }
+  body.touch #rank { left: 10px; top: 10px; width: 132px; padding: 6px 8px 4px; pointer-events: none; }
+  body.touch .row { font-size: 11px; padding: 3px 4px; column-gap: 4px; }
+  body.touch .row .dot { width: 8px; height: 8px; }
+  body.touch #timer { top: 8px; font-size: 20px; padding: 2px 12px; }
+  /* 右侧面板只留一个圆形技能键，放右下角 */
+  body.touch #side { right: calc(24px + env(safe-area-inset-right)); left: auto; top: auto; bottom: 24px; width: auto; padding: 0;
+    background: transparent; box-shadow: none; }
+  body.touch #side h4, body.touch #strainName, body.touch #strainTag, body.touch #skillName,
+  body.touch #skillDesc, body.touch #passive, body.touch #keys { display: none; }
+  body.touch #skillBtn { width: 84px; height: 84px; margin: 0; font-size: 36px; }
+  body.touch #skillBtn .sec { font-size: 24px; }
+  /* 静音键挪到右上角，暂停键旁边（别贴着技能键，免得误触） */
+  body.touch #muteBtn { position: fixed; top: 12px; right: calc(60px + env(safe-area-inset-right)); z-index: 4; width: 36px; height: 36px;
+    background: var(--panel); box-shadow: 0 6px 24px rgba(70,55,20,0.18); }
+  body.touch #pauseBtn { display: block; }
+  body.touch #end .box > p.sub:last-child { display: none; } /* 触屏没有 Enter */
+  /* 演示字幕条：挤在摇杆和技能键中间 */
+  body.touch #demoBar { bottom: 12px; gap: 8px; padding: 6px 6px 6px 12px; white-space: normal; max-width: calc(100vw - 440px); min-width: 0; }
+  body.touch #demoCap { font-size: 15px; text-align: center; }
+  /* 手机竖着拿：盖住整个页面，请玩家横过来 */
+  #rotate { display: none; position: fixed; inset: 0; z-index: 100; flex-direction: column; align-items: center; justify-content: center;
+    gap: 18px; background: #f4efe0; font-size: 18px; font-weight: 700; text-align: center; }
+  #rotate i { width: 46px; height: 82px; border: 4px solid var(--ink); border-radius: 10px; animation: rotateHint 1.8s ease-in-out infinite; }
+  @keyframes rotateHint { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  #pauseBtn { display: none; position: fixed; top: 12px; right: calc(14px + env(safe-area-inset-right)); z-index: 4; width: 36px; height: 36px;
+    padding: 0; border-radius: 10px; font-size: 15px; line-height: 1; }
+  .btn, #skillBtn { touch-action: manipulation; }
 
   /* 标题页、选菌页右上角的语言切换 */
   #langBtn { position: fixed; top: 14px; right: 14px; z-index: 5; padding: 6px 16px; font-size: 14px; }
@@ -134,8 +179,8 @@
   #fillRow { margin: 10px 0; font-size: 14px; }
   #fillRow input { transform: scale(1.2); margin-right: 6px; vertical-align: -2px; }
 
-  /* ---------- 手机端（窄屏） ---------- */
-  @media (max-width: 768px) {
+  /* ---------- 窄屏的对局界面（鼠标操作的窄窗口；触屏走上面的 body.touch） ---------- */
+  @media (max-width: 768px) and (hover: hover) and (pointer: fine) {
     /* 排名榜收窄、字号缩小 */
     #rank { left: 8px; top: 8px; width: 128px; padding: 6px 8px 4px; }
     .row { font-size: 11px; padding: 3px 4px; column-gap: 4px; }
@@ -152,8 +197,14 @@
     /* 演示字幕条挪到上方（底下左边是技能键），字幕可以换行 */
     #demoBar { bottom: auto; top: 10px; gap: 8px; padding: 8px 8px 8px 12px; white-space: normal; width: calc(100vw - 24px); box-sizing: border-box; }
     #demoCap { flex: 1; font-size: 15px; text-align: center; }
+  }
+
+  /* ---------- 窄屏的菜单（标题、选菌、房间、结算） ---------- */
+  @media (max-width: 768px) {
     /* 标题与选菌界面 */
     #title h1 { font-size: 40px; letter-spacing: 6px; }
+    #title .row2 { flex-wrap: wrap; gap: 10px; }
+    #title .btn { padding: 11px 20px; font-size: 16px; }
     .overlay h1 { font-size: 28px; letter-spacing: 2px; }
     .overlay p.sub { font-size: 13px; margin-bottom: 16px; }
     .card { width: 160px; padding: 12px; }
@@ -166,6 +217,33 @@
     #lobby .box { min-width: 0; }
     #qr svg { width: 140px; height: 140px; }
     #roomIn { width: 140px; font-size: 18px; }
+  }
+
+  /* ---------- 手机横屏：屏幕很矮，菜单收紧到一屏放得下 ---------- */
+  @media (max-height: 500px) {
+    .overlay h1 { font-size: 26px; margin-bottom: 2px; }
+    .overlay p.sub { font-size: 12px; margin-bottom: 10px; }
+    #title h1 { font-size: 36px; margin-bottom: 4px; }
+    #title .btn { padding: 10px 26px; font-size: 17px; }
+    .cards { gap: 10px; flex-wrap: nowrap; }
+    .card { width: 212px; padding: 10px 12px; }
+    .card .sw { width: 34px; height: 34px; margin-bottom: 6px; }
+    .card h2 { font-size: 16px; }
+    .card dl { margin-top: 6px; font-size: 11px; line-height: 1.4; }
+    /* 选菌页：三张卡片居中，放不下时从上往下排、可以滚动 */
+    #start { justify-content: flex-start; overflow-y: auto; }
+    #start .cards { margin: auto 0; }
+    #startSub { margin-top: 4px !important; }
+    .box { padding: 12px 18px; }
+    .box table { margin: 6px 0 8px; font-size: 12px; }
+    .box td { padding: 2px 8px; }
+    .box tr.top td { padding-top: 3px; padding-bottom: 3px; }
+    .box tr.r1 td { font-size: 15px; }
+    .box tr.r1 td:first-child { font-size: 24px; }
+    #qr svg { width: 110px; height: 110px; }
+    #qrBox { margin: 4px 0; }
+    #lobbyList { margin: 6px 0; }
+    .pl { padding: 3px 10px; }
   }
 </style>
 </head>
@@ -186,6 +264,13 @@
   <div id="keys" data-i18n="keys">Mouse: move<br>Space / Left click: skill<br>Esc: pause<br>M: sound</div>
 </div>
 
+<!-- 触屏用的左摇杆（main.js 控制）和暂停键 -->
+<div id="stick" class="hidden"><i id="stickKnob"></i></div>
+<button class="btn ghost hidden" id="pauseBtn" type="button" aria-label="Pause" title="Pause" data-i18n-label="pauseLabel">⏸</button>
+
+<!-- 手机竖着拿时的提示：横过来才能玩 -->
+<div id="rotate"><i></i><span data-i18n="rotate">Rotate your phone to landscape</span></div>
+
 <div id="demoBar" class="panel hidden"><b data-i18n="demoTag">DEMO</b><span id="demoCap"></span><button class="btn ghost" id="demoSkip" type="button" data-i18n="demoSkip">Skip</button></div>
 
 <!-- 语言切换：只在标题页和选菌页出现（main.js 的 showOverlay 控制） -->
@@ -197,6 +282,7 @@
   <div class="row2">
     <button class="btn" id="beginBtn" type="button" data-i18n="begin">Start Game</button>
     <button class="btn ghost" id="netBtn" type="button" data-i18n="netBtn">Multiplayer</button>
+    <button class="btn ghost" id="demoBtn" type="button" data-i18n="demoBtn">How to Play</button>
   </div>
   <p id="titleMsg"></p>
 </div>

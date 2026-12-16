@@ -670,7 +670,7 @@ function netClientFrame(dt, now) {
   stepFx(w, dt);
   // 把自己的指针位置发给房主（变了才发）
   const p = meSlime(w);
-  if (mouse.has && now - NET.aimAt >= 33) {
+  if ((mouse.has || touchMode) && now - NET.aimAt >= 33) {
     NET.aimAt = now;
     const x = r3(p.aimX),
       y = r3(p.aimY);
@@ -694,6 +694,7 @@ function netPressSkill() {
 
 $id("netBtn").addEventListener("click", () => {
   sfxInit();
+  goLandscape();
   state = "net";
   showOverlay("net");
   netMsg("");

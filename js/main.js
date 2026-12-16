@@ -20,6 +20,7 @@ const el = {
   title: $("title"),
   beginBtn: $("beginBtn"),
   netBtn: $("netBtn"),
+  demoBtn: $("demoBtn"),
   titleMsg: $("titleMsg"),
   net: $("net"),
   lobby: $("lobby"),
@@ -34,11 +35,96 @@ const el = {
   again: $("again"),
   mute: $("muteBtn"),
   lang: $("langBtn"),
+  pauseBtn: $("pauseBtn"),
 };
 
 let state = "title"; // title | net | lobby | start | play | pause | end
 const mouse = { x: 0, y: 0, has: false };
 const me = () => meSlime(W);
+
+// ---------- 触屏：左摇杆 + 右下技能键 + 右上暂停 ----------
+// 触屏和鼠标两套操作，按最近一次用的是哪种切换（body.touch 决定界面摆法）
+let touchMode = window.matchMedia("(pointer: coarse)").matches;
+const pad = { id: null, ox: 0, oy: 0, dx: 0, dy: 0 }; // dx、dy：摇杆方向，-1 ~ 1
+const STICK_R = 56; // 摇杆半径（像素）
+const STICK_REACH = 0.12; // 摇杆推到底时，黏菌的目标点在身前这么远（推得轻就走得慢）
+const NO_PTR = { x: 0, y: 0, has: false }; // 触屏时不画鼠标指针
+const stickEl = $("stick"),
+  stickKnob = $("stickKnob");
+document.body.classList.toggle("touch", touchMode);
+
+function setTouch(on) {
+  if (touchMode === on) return;
+  touchMode = on;
+  document.body.classList.toggle("touch", on);
+  if (!on) releaseStick();
+}
+function releaseStick() {
+  pad.id = null;
+  pad.dx = pad.dy = 0;
+  stickKnob.style.transform = "";
+}
+function moveStick(e) {
+  let dx = (e.clientX - pad.ox) / STICK_R,
+    dy = (e.clientY - pad.oy) / STICK_R;
+  const m = Math.hypot(dx, dy);
+  if (m > 1) {
+    dx /= m;
+    dy /= m;
+  }
+  pad.dx = dx;
+  pad.dy = dy;
+  stickKnob.style.transform = `translate(${dx * STICK_R}px, ${dy * STICK_R}px)`;
+}
+/** 每帧：摇杆显不显示、摆在哪 */
+function drawStick() {
+  if (!touchMode || (state !== "play" && state !== "demo")) {
+    stickEl.classList.add("hidden");
+    stickEl.classList.remove("demo", "on");
+    stickKnob.style.transform = "";
+    if (pad.id !== null) releaseStick();
+    return;
+  }
+  stickEl.classList.remove("hidden");
+  if (state === "demo") {
+    // 触屏版演示：摇杆摆在左下角，摇杆头朝脚本让黏菌去的方向推（demoTick 每帧给出方向）
+    stickEl.classList.add("idle", "demo");
+    stickEl.style.left = "";
+    stickEl.style.top = "";
+    stickEl.classList.toggle("on", Math.hypot(DEMO.padX, DEMO.padY) > 0.15);
+    stickKnob.style.transform = `translate(${DEMO.padX * STICK_R}px, ${DEMO.padY * STICK_R}px)`;
+    return;
+  }
+  stickEl.classList.remove("demo", "on");
+  const active = pad.id !== null;
+  stickEl.classList.toggle("idle", !active);
+  if (active) {
+    stickEl.style.left = pad.ox + "px";
+    stickEl.style.top = pad.oy + "px";
+  } else {
+    stickEl.style.left = "";
+    stickEl.style.top = "";
+  }
+}
+/** 触屏：进全屏并试着锁成横屏。iOS 不支持，失败就算了（竖着拿会有"请横屏"的提示盖住） */
+function goLandscape() {
+  if (!touchMode) return;
+  try {
+    const r =
+      document.documentElement.requestFullscreen &&
+      document.documentElement.requestFullscreen();
+    if (r && r.then)
+      r.then(() => {
+        try {
+          const k =
+            screen.orientation &&
+            screen.orientation.lock &&
+            screen.orientation.lock("landscape");
+          if (k && k.catch) k.catch(() => {});
+        } catch (_) {}
+      }).catch(() => {});
+  } catch (_) {}
+}
 
 // ---------- 界面切换 ----------
 function showOverlay(name) {
@@ -49,7 +135,7 @@ function showOverlay(name) {
 }
 
 function showHud(on) {
-  for (const k of ["rank", "timer", "side"])
+  for (const k of ["rank", "timer", "side", "pauseBtn"])
     el[k].classList.toggle("hidden", !on);
 }
 
@@ -102,6 +188,7 @@ function onLangChange() {
 function beginGame() {
   sfxInit();
   bgmStart();
+  goLandscape();
   NET.joinRoom = null;
   state = "start";
   refreshStartSub();
@@ -109,6 +196,14 @@ function beginGame() {
   canvas.focus();
 }
 el.beginBtn.addEventListener("click", beginGame);
+
+/** 标题界面的"玩法演示"：看一遍自动演示（用默认菌株），看完或跳过回标题界面 */
+function startDemo() {
+  sfxInit();
+  goLandscape();
+  demoStart("physarum");
+}
+el.demoBtn.addEventListener("click", startDemo);
 
 /** 选好菌株：单人直接开局；带着房间码进来的转去加入联机房间 */
 function startRound(key) {
@@ -118,7 +213,6 @@ function startRound(key) {
     netJoin(NET.joinRoom, key);
     return;
   }
-  if (!DEMO.seen) return demoStart(key); // 第一次单人开局：先看一遍演示
   startSolo(key);
 }
 
@@ -328,17 +422,41 @@ function skill() {
 }
 
 window.addEventListener("pointermove", (e) => {
+  if (e.pointerId === pad.id) return moveStick(e);
+  if (e.pointerType !== "mouse") return;
+  setTouch(false);
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   mouse.has = true;
 });
 canvas.addEventListener("pointerdown", (e) => {
   canvas.focus();
+  if (e.pointerType !== "mouse") {
+    // 触屏：左半屏按住拖动就是摇杆；技能用右下角的技能键
+    setTouch(true);
+    if (state === "play" && pad.id === null && e.clientX < VW / 2) {
+      pad.id = e.pointerId;
+      pad.ox = clamp(e.clientX, STICK_R + 10, VW / 2);
+      pad.oy = clamp(e.clientY, STICK_R + 10, VH - STICK_R - 10);
+      moveStick(e);
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch (_) {}
+    }
+    return;
+  }
+  setTouch(false);
   mouse.x = e.clientX;
   mouse.y = e.clientY;
   mouse.has = true;
   if (e.button === 0) skill();
 });
+function stickEnd(e) {
+  if (e.pointerId === pad.id) releaseStick();
+}
+window.addEventListener("pointerup", stickEnd);
+window.addEventListener("pointercancel", stickEnd);
+canvas.addEventListener("lostpointercapture", stickEnd);
 el.skillBtn.addEventListener("pointerdown", (e) => {
   e.preventDefault();
   skill();
@@ -351,6 +469,11 @@ function toggleMute() {
   canvas.focus();
 }
 el.mute.addEventListener("click", toggleMute);
+// 触屏没有 Esc：右上角的暂停键负责暂停，暂停后点一下屏幕继续
+$("pauseBtn").addEventListener("click", () => setPause(true));
+$("pause").addEventListener("click", () => {
+  if (touchMode) setPause(false);
+});
 el.lang.addEventListener("click", () => {
   LANG = LANG === "en" ? "zh" : "en";
   applyLang();
@@ -362,7 +485,11 @@ function setPause(on) {
   if (on && state === "play") {
     state = "pause";
     $id("pauseHint").textContent =
-      NET.mode === "client" ? t("hostPaused") : t("pauseHint");
+      NET.mode === "client"
+        ? t("hostPaused")
+        : touchMode
+          ? t("pauseHintTouch")
+          : t("pauseHint");
     showOverlay("pause");
     bgmDuck(true);
     if (NET.mode === "host") sendAll({ t: "pause", on: true });
@@ -412,12 +539,22 @@ let cooling = false; // 上一帧技能是否在冷却
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000);
   last = now;
-  const inDemo = state === "demo";
+  let inDemo = state === "demo";
   if (state === "play") {
     const p = me();
-    if (mouse.has && !p.dead) {
-      p.aimX = (mouse.x - CX) / RP;
-      p.aimY = (mouse.y - CY) / RP;
+    if (!p.dead) {
+      if (pad.id !== null) {
+        // 摇杆：往哪推就往哪走；只推一点就走得慢
+        const k = Math.hypot(pad.dx, pad.dy) > 0.15 ? STICK_REACH : 0;
+        p.aimX = p.x + pad.dx * k;
+        p.aimY = p.y + pad.dy * k;
+      } else if (touchMode) {
+        p.aimX = p.x; // 松手：停下
+        p.aimY = p.y;
+      } else if (mouse.has) {
+        p.aimX = (mouse.x - CX) / RP;
+        p.aimY = (mouse.y - CY) / RP;
+      }
     }
     if (NET.mode === "client") {
       netClientFrame(dt, now); // 插值 + 上报指针
@@ -430,7 +567,9 @@ function frame(now) {
       else roundTick();
     }
   } else if (inDemo) {
-    demoTick(dt); // 开局演示
+    demoTick(dt); // 玩法演示
+    inDemo = state === "demo"; // 演示可能在这一帧里结束了
+    setTouch(DEMO.touch); // 用触屏看的演示：按触屏的界面摆（摇杆、技能键）
   } else if (state === "end") {
     stepFx(W, dt);
     drawConfetti(dt);
@@ -439,10 +578,11 @@ function frame(now) {
     for (const s of W.slimes) updateBody(s, dt);
   }
   render(
-    inDemo ? DEMO.mouse : mouse,
+    inDemo && !DEMO.touch ? DEMO.mouse : touchMode ? NO_PTR : mouse,
     inDemo || state === "play" || state === "pause",
   );
   if (inDemo) demoDraw();
+  drawStick();
   bgmTick();
   updateHud(now);
   requestAnimationFrame(frame);
