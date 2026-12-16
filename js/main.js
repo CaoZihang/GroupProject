@@ -118,10 +118,27 @@ function startRound(key) {
     netJoin(NET.joinRoom, key);
     return;
   }
+  if (!DEMO.seen) return demoStart(key); // 第一次单人开局：先看一遍演示
+  startSolo(key);
+}
+
+/** 单人正式开局 */
+function startSolo(key) {
   W = newWorld(key);
   sfx("start", null, 0.22);
   bgmStart();
   enterPlay();
+}
+
+/** 右侧面板：当前菌株的名字、技能和被动 */
+function fillSide() {
+  const s = strainT(me().strain);
+  el.strainName.textContent = s.name;
+  el.strainTag.textContent = s.tag;
+  el.skillIco.textContent = me().strain.icon;
+  el.skillName.textContent = s.skill.name;
+  el.skillDesc.textContent = s.skill.desc;
+  el.passive.textContent = t("passivePrefix") + s.passive;
 }
 
 /** 进入对局界面（单人和联机共用） */
@@ -131,15 +148,8 @@ function enterPlay() {
   cooling = false;
   showOverlay(null);
   showHud(true);
-  const s = strainT(me().strain);
-  el.strainName.textContent = s.name;
-  el.strainTag.textContent = s.tag;
-  el.skillIco.textContent = me().strain.icon;
-  el.skillName.textContent = s.skill.name;
-  el.skillDesc.textContent = s.skill.desc;
-  el.passive.textContent = t("passivePrefix") + s.passive;
+  fillSide();
   hudAt = 0;
-  guideStart(); // 新手提示：第一局才有
   canvas.focus();
 }
 
@@ -147,7 +157,6 @@ function enterPlay() {
 function toStart() {
   W = newWorld("physarum"); // 背景里放一局不动的当摆设
   state = "start";
-  guideHide();
   showHud(false);
   showOverlay("start");
   clearConfetti();
@@ -160,7 +169,6 @@ function toTitle() {
   if (typeof NET !== "undefined" && NET.mode !== "solo") netCleanup();
   W = newWorld("physarum");
   state = "title";
-  guideHide();
   showHud(false);
   showOverlay("title");
   clearConfetti();
@@ -170,7 +178,6 @@ function toTitle() {
 // ---------- 结算 ----------
 function endRound() {
   state = "end";
-  guideHide();
   if (NET.mode === "host") sendAll(netSnap()); // 把最终排名带给客人
   const p = me(),
     place = W.order.indexOf(p) + 1;
@@ -368,6 +375,12 @@ function setPause(on) {
 }
 
 window.addEventListener("keydown", (e) => {
+  if (state === "demo") {
+    // 演示中：只有"跳过"按钮和 Esc 能打断
+    if (e.code === "Escape") demoSkip();
+    else if (e.code === "KeyM") toggleMute();
+    return;
+  }
   if (state === "title" && (e.code === "Enter" || e.code === "Space")) {
     e.preventDefault();
     beginGame();
@@ -399,6 +412,7 @@ let cooling = false; // 上一帧技能是否在冷却
 function frame(now) {
   const dt = Math.min(0.033, (now - last) / 1000);
   last = now;
+  const inDemo = state === "demo";
   if (state === "play") {
     const p = me();
     if (mouse.has && !p.dead) {
@@ -415,7 +429,8 @@ function frame(now) {
       if (W.over) endRound();
       else roundTick();
     }
-    guideTick(dt); // 新手提示
+  } else if (inDemo) {
+    demoTick(dt); // 开局演示
   } else if (state === "end") {
     stepFx(W, dt);
     drawConfetti(dt);
@@ -423,7 +438,11 @@ function frame(now) {
     // 标题、联机入口、房间、选菌：背景里的黏菌只动外形
     for (const s of W.slimes) updateBody(s, dt);
   }
-  render(mouse, state === "play" || state === "pause");
+  render(
+    inDemo ? DEMO.mouse : mouse,
+    inDemo || state === "play" || state === "pause",
+  );
+  if (inDemo) demoDraw();
   bgmTick();
   updateHud(now);
   requestAnimationFrame(frame);

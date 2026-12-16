@@ -47,12 +47,15 @@
     background: transparent; font-size: 16px; line-height: 1; cursor: pointer; }
   #muteBtn:hover { background: rgba(42,38,24,0.1); }
 
-  /* 新手提示：开局头几秒在底部给一句话（不挡点击） */
-  #guide { left: 12px; right: 12px; bottom: 18px; margin: 0 auto; width: fit-content; max-width: 620px;
-    padding: 9px 18px; font-size: 15px; line-height: 1.5; text-align: center; pointer-events: none; }
-  #guide b { color: var(--blue); }
-  #guide .ring { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 50%;
-    border: 2px solid rgba(255,80,60,0.75); box-shadow: 0 0 6px rgba(255,60,40,0.8); vertical-align: -1px; }
+  /* 开局演示：底部一个条，写着"演示"、这一步怎么做的字幕、跳过按钮 */
+  #demoBar { left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
+    padding: 8px 8px 8px 18px; font-size: 14px; white-space: nowrap; max-width: calc(100vw - 24px); }
+  #demoBar b { color: var(--blue); letter-spacing: 2px; }
+  #demoCap { font-size: 19px; font-weight: 700; }
+  #demoBar .btn { padding: 8px 18px; font-size: 14px; }
+  /* 演示到技能那一步：技能键一闪一闪地提示"按这里" */
+  #skillBtn.demoHot { animation: demoHot 0.6s ease-in-out infinite alternate; }
+  @keyframes demoHot { from { box-shadow: 0 0 0 0 rgba(47,123,255,0.7); } to { box-shadow: 0 0 0 12px rgba(47,123,255,0); } }
 
   /* 标题页、选菌页右上角的语言切换 */
   #langBtn { position: fixed; top: 14px; right: 14px; z-index: 5; padding: 6px 16px; font-size: 14px; }
@@ -146,6 +149,9 @@
     #skillBtn { width: 76px; height: 76px; margin: 0; font-size: 32px; }
     #skillBtn .sec { font-size: 22px; }
     #muteBtn { top: auto; bottom: -8px; right: -8px; background: var(--panel); }
+    /* 演示字幕条挪到上方（底下左边是技能键），字幕可以换行 */
+    #demoBar { bottom: auto; top: 10px; gap: 8px; padding: 8px 8px 8px 12px; white-space: normal; width: calc(100vw - 24px); box-sizing: border-box; }
+    #demoCap { flex: 1; font-size: 15px; text-align: center; }
     /* 标题与选菌界面 */
     #title h1 { font-size: 40px; letter-spacing: 6px; }
     .overlay h1 { font-size: 28px; letter-spacing: 2px; }
@@ -160,12 +166,6 @@
     #lobby .box { min-width: 0; }
     #qr svg { width: 140px; height: 140px; }
     #roomIn { width: 140px; font-size: 18px; }
-    /* 手机竖屏：技能键在左下角，提示放到它上面 */
-    #guide { bottom: 104px; font-size: 13px; padding: 7px 14px; }
-  }
-  /* 手机横屏：技能键在左下角，提示放到它右边 */
-  @media (max-height: 480px) {
-    #guide { bottom: 14px; left: 110px; right: 110px; max-width: none; }
   }
 </style>
 </head>
@@ -186,7 +186,7 @@
   <div id="keys" data-i18n="keys">Mouse: move<br>Space / Left click: skill<br>Esc: pause<br>M: sound</div>
 </div>
 
-<div id="guide" class="panel hidden" aria-live="polite"></div>
+<div id="demoBar" class="panel hidden"><b data-i18n="demoTag">DEMO</b><span id="demoCap"></span><button class="btn ghost" id="demoSkip" type="button" data-i18n="demoSkip">Skip</button></div>
 
 <!-- 语言切换：只在标题页和选菌页出现（main.js 的 showOverlay 控制） -->
 <button class="btn ghost langBtn" id="langBtn" type="button">中文</button>
