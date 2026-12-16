@@ -106,25 +106,54 @@ function drawStick() {
     stickEl.style.top = "";
   }
 }
-/** 触屏：进全屏并试着锁成横屏。iOS 不支持，失败就算了（竖着拿会有"请横屏"的提示盖住） */
-function goLandscape() {
-  if (!touchMode) return;
+/** 进全屏并试着锁成横屏（安卓 Chrome 有效，锁了之后手机自动旋转关着也会转过来）。
+ *  iOS 和部分内置浏览器不支持，失败就算了 */
+function lockLandscape() {
   try {
-    const r =
-      document.documentElement.requestFullscreen &&
-      document.documentElement.requestFullscreen();
-    if (r && r.then)
-      r.then(() => {
-        try {
-          const k =
-            screen.orientation &&
+    const root = document.documentElement;
+    const rq = root.requestFullscreen || root.webkitRequestFullscreen;
+    const r = rq && rq.call(root);
+    const lock = () => {
+      try {
+        const k =
+          (screen.orientation &&
             screen.orientation.lock &&
-            screen.orientation.lock("landscape");
-          if (k && k.catch) k.catch(() => {});
-        } catch (_) {}
-      }).catch(() => {});
+            screen.orientation.lock("landscape")) ||
+          (screen.lockOrientation && screen.lockOrientation("landscape")) ||
+          (screen.mozLockOrientation &&
+            screen.mozLockOrientation("landscape")) ||
+          (screen.msLockOrientation && screen.msLockOrientation("landscape"));
+        if (k && k.catch) k.catch(() => {});
+      } catch (_) {}
+      setTimeout(checkRotate, 300); // 有的浏览器转屏后不触发 resize
+    };
+    if (r && r.then) r.then(lock).catch(() => {});
+    else lock();
   } catch (_) {}
 }
+function goLandscape() {
+  if (touchMode) lockLandscape();
+}
+
+// ---------- 竖屏提示 ----------
+// 有的安卓浏览器转屏后 CSS 的 (orientation: portrait) 不更新，会一直盖着提示页；所以自己量窗口的高和宽
+const TOUCH_DEVICE = window.matchMedia("(pointer: coarse)").matches;
+let portraitOk = false; // 玩家点了"仍然竖屏玩"
+function checkRotate() {
+  const portrait =
+    TOUCH_DEVICE && !portraitOk && window.innerHeight > window.innerWidth;
+  document.body.classList.toggle("portrait", portrait);
+}
+window.addEventListener("resize", checkRotate);
+window.addEventListener("orientationchange", checkRotate);
+document.addEventListener("fullscreenchange", checkRotate);
+setInterval(checkRotate, 400); // 兜底：浏览器没触发事件时也能量到
+checkRotate();
+$("rotateBtn").addEventListener("click", lockLandscape);
+$("rotateSkip").addEventListener("click", () => {
+  portraitOk = true;
+  checkRotate();
+});
 
 // ---------- 界面切换 ----------
 function showOverlay(name) {

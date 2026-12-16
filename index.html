@@ -92,12 +92,19 @@
   /* 演示字幕条：挤在摇杆和技能键中间 */
   body.touch #demoBar { bottom: 12px; gap: 8px; padding: 6px 6px 6px 12px; white-space: normal; max-width: calc(100vw - 440px); min-width: 0; }
   body.touch #demoCap { font-size: 15px; text-align: center; }
-  /* 手机竖着拿：盖住整个页面，请玩家横过来 */
-  #rotate { display: none; position: fixed; inset: 0; z-index: 100; flex-direction: column; align-items: center; justify-content: center;
-    gap: 18px; background: #f4efe0; font-size: 18px; font-weight: 700; text-align: center; }
+  /* 手机竖着拿：盖住整个页面，请玩家横过来（body.portrait 由 main.js 量窗口高宽后加，不用 CSS 的 orientation 媒体查询：
+     有的安卓浏览器转屏后媒体查询不更新，会一直盖着） */
+  #rotate { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 100; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; padding: 0 24px; background: #f4efe0; font-size: 18px; font-weight: 700; text-align: center; }
+  body.portrait #rotate { display: flex; }
   #rotate i { width: 46px; height: 82px; border: 4px solid var(--ink); border-radius: 10px; animation: rotateHint 1.8s ease-in-out infinite; }
   @keyframes rotateHint { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
-  @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+  #rotate small { font-size: 13px; font-weight: 400; color: rgba(42,38,24,0.65); line-height: 1.5; }
+  #rotate .btn { margin-top: 4px; }
+  /* 玩家选了"仍然竖屏玩"之后：演示字幕条挪到上方，别压住下面的摇杆和技能键 */
+  @media (orientation: portrait) {
+    body.touch #demoBar { top: 44px; bottom: auto; left: 150px; right: 10px; transform: none; max-width: none; }
+  }
   #pauseBtn { display: none; position: fixed; top: 12px; right: calc(14px + env(safe-area-inset-right)); z-index: 4; width: 36px; height: 36px;
     padding: 0; border-radius: 10px; font-size: 15px; line-height: 1; }
   .btn, #skillBtn { touch-action: manipulation; }
@@ -269,7 +276,13 @@
 <button class="btn ghost hidden" id="pauseBtn" type="button" aria-label="Pause" title="Pause" data-i18n-label="pauseLabel">⏸</button>
 
 <!-- 手机竖着拿时的提示：横过来才能玩 -->
-<div id="rotate"><i></i><span data-i18n="rotate">Rotate your phone to landscape</span></div>
+<div id="rotate">
+  <i></i>
+  <span data-i18n="rotate">Rotate your phone to landscape</span>
+  <button class="btn" id="rotateBtn" type="button" data-i18n="rotateBtn">Tap to switch to landscape</button>
+  <small data-i18n="rotateTip">Already rotated and still seeing this? Turn on your phone's auto-rotate, or tap the button.</small>
+  <button class="btn ghost" id="rotateSkip" type="button" data-i18n="rotateSkip">Play in portrait anyway</button>
+</div>
 
 <div id="demoBar" class="panel hidden"><b data-i18n="demoTag">DEMO</b><span id="demoCap"></span><button class="btn ghost" id="demoSkip" type="button" data-i18n="demoSkip">Skip</button></div>
 
