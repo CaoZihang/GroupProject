@@ -42,6 +42,7 @@ const TXT = {
     rotateTip:
       "Already rotated and still seeing this? Turn on your phone's auto-rotate, or tap the button.",
     rotateSkip: "Play in portrait anyway",
+    rotateTap: "Turn your phone sideways, then tap the screen to continue.",
     hostPaused: "The host paused the game",
     again: "Play Again",
     orEnter: "or press Enter",
@@ -147,6 +148,7 @@ const TXT = {
     rotateBtn: "点一下横屏",
     rotateTip: "已经横过来了还是这样？打开手机的自动旋转，或点上面的按钮。",
     rotateSkip: "仍然竖屏玩",
+    rotateTap: "把手机横过来（顶部朝左），再点一下屏幕继续。",
     hostPaused: "房主已暂停",
     again: "再来一局",
     orEnter: "或按 Enter",

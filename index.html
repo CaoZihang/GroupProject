@@ -9,7 +9,7 @@
   html, body { margin: 0; height: 100%; overflow: hidden; background: #cfc9b9; color: var(--ink);
     font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif; user-select: none; -webkit-user-select: none;
     -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
-  canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; touch-action: none; outline: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none; outline: none; }
   .hidden { display: none !important; }
   .panel { position: fixed; background: var(--panel); border-radius: 14px; box-shadow: 0 6px 24px rgba(70,55,20,0.18); }
 
@@ -50,7 +50,7 @@
 
   /* 开局演示：底部一个条，写着"演示"、这一步怎么做的字幕、跳过按钮 */
   #demoBar { left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
-    padding: 8px 8px 8px 18px; font-size: 14px; white-space: nowrap; max-width: calc(100vw - 24px); }
+    padding: 8px 8px 8px 18px; font-size: 14px; white-space: nowrap; max-width: calc(100% - 24px); }
   #demoBar b { color: var(--blue); letter-spacing: 2px; }
   #demoCap { font-size: 19px; font-weight: 700; }
   #demoBar .btn { padding: 8px 18px; font-size: 14px; }
@@ -90,7 +90,7 @@
   body.touch #pauseBtn { display: block; }
   body.touch #end .box > p.sub:last-child { display: none; } /* 触屏没有 Enter */
   /* 演示字幕条：挤在摇杆和技能键中间 */
-  body.touch #demoBar { bottom: 12px; gap: 8px; padding: 6px 6px 6px 12px; white-space: normal; max-width: calc(100vw - 440px); min-width: 0; }
+  body.touch #demoBar { bottom: 12px; gap: 8px; padding: 6px 6px 6px 12px; white-space: normal; max-width: calc(100% - 440px); min-width: 0; }
   body.touch #demoCap { font-size: 15px; text-align: center; }
   /* 手机竖着拿：盖住整个页面，请玩家横过来（body.portrait 由 main.js 量窗口高宽后加，不用 CSS 的 orientation 媒体查询：
      有的安卓浏览器转屏后媒体查询不更新，会一直盖着） */
@@ -101,10 +101,14 @@
   @keyframes rotateHint { 0%, 20% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
   #rotate small { font-size: 13px; font-weight: 400; color: rgba(42,38,24,0.65); line-height: 1.5; }
   #rotate .btn { margin-top: 4px; }
+  /* 微信安卓：网页不跟手机转（要玩家去微信设置里开"横屏模式"），JS 也转不了；
+     所以整个画面自己转 90°，玩家把手机横过来就是横屏（body.wxrot 由 main.js 加） */
+  body.wxrot { position: fixed; top: 0; left: 0; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
+  #rotateTap { display: none; }
+  body.wxrot #rotateTap { display: block; }
+  body.wxrot #rotateBtn, body.wxrot #rotateTip, body.wxrot #rotateSkip { display: none; }
   /* 玩家选了"仍然竖屏玩"之后：演示字幕条挪到上方，别压住下面的摇杆和技能键 */
-  @media (orientation: portrait) {
-    body.touch #demoBar { top: 44px; bottom: auto; left: 150px; right: 10px; transform: none; max-width: none; }
-  }
+  body.tall.touch #demoBar { top: 44px; bottom: auto; left: 150px; right: 10px; transform: none; max-width: none; }
   #pauseBtn { display: none; position: fixed; top: 12px; right: calc(14px + env(safe-area-inset-right)); z-index: 4; width: 36px; height: 36px;
     padding: 0; border-radius: 10px; font-size: 15px; line-height: 1; }
   .btn, #skillBtn { touch-action: manipulation; }
@@ -155,7 +159,7 @@
   #endTitle.top1 { color: #b07d00; }
   #endTitle.top2 { color: #6b7686; }
   #endTitle.top3 { color: #a8692f; }
-  #confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 10; }
+  #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
   .btn { padding: 10px 26px; border: 0; border-radius: 10px; background: var(--blue); color: #fff; font-size: 16px; font-weight: 700; cursor: pointer; }
   .btn:hover { filter: brightness(1.08); }
   #pause .box { font-size: 20px; font-weight: 700; }
@@ -169,7 +173,7 @@
     text-transform: uppercase; border: 1.5px solid rgba(42,38,24,0.3); border-radius: 10px; background: #fff; color: var(--ink); }
   /* 房间页人多了会超出屏幕：改成从顶部排起、超出可滚动（靠 margin:auto 居中，不会把上面截掉） */
   #lobby { justify-content: flex-start; overflow-y: auto; }
-  #lobby .box { min-width: 400px; max-width: calc(100vw - 40px); margin: auto 0; }
+  #lobby .box { min-width: 400px; max-width: calc(100% - 40px); margin: auto 0; }
   #qrBox { margin: 10px 0; }
   #qr { display: inline-block; padding: 10px; background: #fff; border-radius: 10px; }
   #qr svg { display: block; width: 168px; height: 168px; }
@@ -206,52 +210,50 @@
     #demoCap { flex: 1; font-size: 15px; text-align: center; }
   }
 
-  /* ---------- 窄屏的菜单（标题、选菌、房间、结算） ---------- */
-  @media (max-width: 768px) {
-    /* 标题与选菌界面 */
-    #title h1 { font-size: 40px; letter-spacing: 6px; }
-    #title .row2 { flex-wrap: wrap; gap: 10px; }
-    #title .btn { padding: 11px 20px; font-size: 16px; }
-    .overlay h1 { font-size: 28px; letter-spacing: 2px; }
-    .overlay p.sub { font-size: 13px; margin-bottom: 16px; }
-    .card { width: 160px; padding: 12px; }
-    .card h2 { font-size: 17px; }
-    .card dl { font-size: 11px; line-height: 1.5; }
-    .card .sw { width: 40px; height: 40px; }
-    .box { min-width: 0; width: calc(100vw - 48px); padding: 16px 18px; }
-    .box table { font-size: 13px; }
-    .btn { padding: 10px 20px; font-size: 15px; }
-    #lobby .box { min-width: 0; }
-    #qr svg { width: 140px; height: 140px; }
-    #roomIn { width: 140px; font-size: 18px; }
-  }
+  /* ---------- 窄屏的菜单（标题、选菌、房间、结算） ----------
+     下面两段原来用 CSS 媒体查询（max-width / max-height），现在改成 body 上的 narrow / low / tall 三个类，
+     由 fx.js 按"游戏画面"的宽高来加：微信里整个画面转了 90°，媒体查询量到的还是竖着的窗口，会判断错 */
+  /* 标题与选菌界面 */
+  body.narrow #title h1 { font-size: 40px; letter-spacing: 6px; }
+  body.narrow #title .row2 { flex-wrap: wrap; gap: 10px; }
+  body.narrow #title .btn { padding: 11px 20px; font-size: 16px; }
+  body.narrow .overlay h1 { font-size: 28px; letter-spacing: 2px; }
+  body.narrow .overlay p.sub { font-size: 13px; margin-bottom: 16px; }
+  body.narrow .card { width: 160px; padding: 12px; }
+  body.narrow .card h2 { font-size: 17px; }
+  body.narrow .card dl { font-size: 11px; line-height: 1.5; }
+  body.narrow .card .sw { width: 40px; height: 40px; }
+  body.narrow .box { min-width: 0; width: calc(100vw - 48px); padding: 16px 18px; }
+  body.narrow .box table { font-size: 13px; }
+  body.narrow .btn { padding: 10px 20px; font-size: 15px; }
+  body.narrow #lobby .box { min-width: 0; }
+  body.narrow #qr svg { width: 140px; height: 140px; }
+  body.narrow #roomIn { width: 140px; font-size: 18px; }
 
   /* ---------- 手机横屏：屏幕很矮，菜单收紧到一屏放得下 ---------- */
-  @media (max-height: 500px) {
-    .overlay h1 { font-size: 26px; margin-bottom: 2px; }
-    .overlay p.sub { font-size: 12px; margin-bottom: 10px; }
-    #title h1 { font-size: 36px; margin-bottom: 4px; }
-    #title .btn { padding: 10px 26px; font-size: 17px; }
-    .cards { gap: 10px; flex-wrap: nowrap; }
-    .card { width: 212px; padding: 10px 12px; }
-    .card .sw { width: 34px; height: 34px; margin-bottom: 6px; }
-    .card h2 { font-size: 16px; }
-    .card dl { margin-top: 6px; font-size: 11px; line-height: 1.4; }
-    /* 选菌页：三张卡片居中，放不下时从上往下排、可以滚动 */
-    #start { justify-content: flex-start; overflow-y: auto; }
-    #start .cards { margin: auto 0; }
-    #startSub { margin-top: 4px !important; }
-    .box { padding: 12px 18px; }
-    .box table { margin: 6px 0 8px; font-size: 12px; }
-    .box td { padding: 2px 8px; }
-    .box tr.top td { padding-top: 3px; padding-bottom: 3px; }
-    .box tr.r1 td { font-size: 15px; }
-    .box tr.r1 td:first-child { font-size: 24px; }
-    #qr svg { width: 110px; height: 110px; }
-    #qrBox { margin: 4px 0; }
-    #lobbyList { margin: 6px 0; }
-    .pl { padding: 3px 10px; }
-  }
+  body.low .overlay h1 { font-size: 26px; margin-bottom: 2px; }
+  body.low .overlay p.sub { font-size: 12px; margin-bottom: 10px; }
+  body.low #title h1 { font-size: 36px; margin-bottom: 4px; }
+  body.low #title .btn { padding: 10px 26px; font-size: 17px; }
+  body.low .cards { gap: 10px; flex-wrap: nowrap; }
+  body.low .card { width: 212px; padding: 10px 12px; }
+  body.low .card .sw { width: 34px; height: 34px; margin-bottom: 6px; }
+  body.low .card h2 { font-size: 16px; }
+  body.low .card dl { margin-top: 6px; font-size: 11px; line-height: 1.4; }
+  /* 选菌页：三张卡片居中，放不下时从上往下排、可以滚动 */
+  body.low #start { justify-content: flex-start; overflow-y: auto; }
+  body.low #start .cards { margin: auto 0; }
+  body.low #startSub { margin-top: 4px !important; }
+  body.low .box { padding: 12px 18px; }
+  body.low .box table { margin: 6px 0 8px; font-size: 12px; }
+  body.low .box td { padding: 2px 8px; }
+  body.low .box tr.top td { padding-top: 3px; padding-bottom: 3px; }
+  body.low .box tr.r1 td { font-size: 15px; }
+  body.low .box tr.r1 td:first-child { font-size: 24px; }
+  body.low #qr svg { width: 110px; height: 110px; }
+  body.low #qrBox { margin: 4px 0; }
+  body.low #lobbyList { margin: 6px 0; }
+  body.low .pl { padding: 3px 10px; }
 </style>
 </head>
 <body>
@@ -280,7 +282,8 @@
   <i></i>
   <span data-i18n="rotate">Rotate your phone to landscape</span>
   <button class="btn" id="rotateBtn" type="button" data-i18n="rotateBtn">Tap to switch to landscape</button>
-  <small data-i18n="rotateTip">Already rotated and still seeing this? Turn on your phone's auto-rotate, or tap the button.</small>
+  <small id="rotateTip" data-i18n="rotateTip">Already rotated and still seeing this? Turn on your phone's auto-rotate, or tap the button.</small>
+  <small id="rotateTap" data-i18n="rotateTap">Turn your phone sideways, then tap the screen to continue.</small>
   <button class="btn ghost" id="rotateSkip" type="button" data-i18n="rotateSkip">Play in portrait anyway</button>
 </div>
 

@@ -13,16 +13,31 @@ let VW = 0,
   CY = 0,
   RP = 1; // RP：培养皿半径（像素）
 
+// 微信安卓：网页不跟手机转（要玩家去微信设置里开"横屏模式"），JS 也转不了；
+// 所以整个画面自己转 90°（index.html 的 body.wxrot），这时画面的宽高是反的
+const IN_WX =
+  /MicroMessenger/i.test(navigator.userAgent) &&
+  /Android/i.test(navigator.userAgent);
+function isRot() {
+  return IN_WX && window.innerHeight > window.innerWidth;
+}
+
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  VW = window.innerWidth;
-  VH = window.innerHeight;
+  const rot = isRot();
+  VW = rot ? window.innerHeight : window.innerWidth;
+  VH = rot ? window.innerWidth : window.innerHeight;
   canvas.width = Math.round(VW * DPR);
   canvas.height = Math.round(VH * DPR);
   const side = VW > 1000 ? 440 : 0; // 两侧留给界面
   RP = Math.max(60, Math.min(VW - side, VH - 20) / 2);
   CX = VW / 2;
   CY = VH / 2;
+  // 菜单布局用的三个类，按"游戏画面"的宽高算
+  const b = document.body.classList;
+  b.toggle("narrow", VW <= 768);
+  b.toggle("low", VH <= 500);
+  b.toggle("tall", VH > VW);
 }
 window.addEventListener("resize", resize);
 resize();

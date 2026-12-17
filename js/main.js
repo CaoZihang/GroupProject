@@ -64,9 +64,12 @@ function releaseStick() {
   pad.dx = pad.dy = 0;
   stickKnob.style.transform = "";
 }
+/** 触点换算成游戏画面里的坐标：微信里画面转了 90°，屏幕的 x、y 要对调 */
+const ptrX = (e) => (isRot() ? e.clientY : e.clientX);
+const ptrY = (e) => (isRot() ? window.innerWidth - e.clientX : e.clientY);
 function moveStick(e) {
-  let dx = (e.clientX - pad.ox) / STICK_R,
-    dy = (e.clientY - pad.oy) / STICK_R;
+  let dx = (ptrX(e) - pad.ox) / STICK_R,
+    dy = (ptrY(e) - pad.oy) / STICK_R;
   const m = Math.hypot(dx, dy);
   if (m > 1) {
     dx /= m;
@@ -132,7 +135,7 @@ function lockLandscape() {
   } catch (_) {}
 }
 function goLandscape() {
-  if (touchMode) lockLandscape();
+  if (touchMode && !IN_WX) lockLandscape();
 }
 
 // ---------- 竖屏提示 ----------
@@ -140,8 +143,14 @@ function goLandscape() {
 const TOUCH_DEVICE = window.matchMedia("(pointer: coarse)").matches;
 let portraitOk = false; // 玩家点了"仍然竖屏玩"
 function checkRotate() {
-  const portrait =
-    TOUCH_DEVICE && !portraitOk && window.innerHeight > window.innerWidth;
+  const tall = window.innerHeight > window.innerWidth;
+  // 微信里网页不跟手机转：整个画面自己转 90°，body 的宽高对调
+  const rot = isRot();
+  document.body.classList.toggle("wxrot", rot);
+  document.body.style.width = rot ? window.innerHeight + "px" : "";
+  document.body.style.height = rot ? window.innerWidth + "px" : "";
+  if (IN_WX && !tall) portraitOk = false; // 微信能跟着转了：下次再竖过来时重新提醒
+  const portrait = TOUCH_DEVICE && !portraitOk && tall;
   document.body.classList.toggle("portrait", portrait);
 }
 window.addEventListener("resize", checkRotate);
@@ -151,6 +160,11 @@ setInterval(checkRotate, 400); // 兜底：浏览器没触发事件时也能量�
 checkRotate();
 $("rotateBtn").addEventListener("click", lockLandscape);
 $("rotateSkip").addEventListener("click", () => {
+  portraitOk = true;
+  checkRotate();
+});
+$("rotate").addEventListener("click", () => {
+  if (!isRot()) return; // 微信里画面已经转成横的了：提示页点一下就关
   portraitOk = true;
   checkRotate();
 });
@@ -353,8 +367,8 @@ const CONF_COLORS = [
   ["#c98a4b", "#e0a96d", "#a8692f", "#f0c9a0"], // 铜
 ];
 function sizeConfetti() {
-  conf.cv.width = window.innerWidth;
-  conf.cv.height = window.innerHeight;
+  conf.cv.width = VW;
+  conf.cv.height = VH;
 }
 sizeConfetti();
 window.addEventListener("resize", sizeConfetti);
@@ -463,10 +477,10 @@ canvas.addEventListener("pointerdown", (e) => {
   if (e.pointerType !== "mouse") {
     // 触屏：左半屏按住拖动就是摇杆；技能用右下角的技能键
     setTouch(true);
-    if (state === "play" && pad.id === null && e.clientX < VW / 2) {
+    if (state === "play" && pad.id === null && ptrX(e) < VW / 2) {
       pad.id = e.pointerId;
-      pad.ox = clamp(e.clientX, STICK_R + 10, VW / 2);
-      pad.oy = clamp(e.clientY, STICK_R + 10, VH - STICK_R - 10);
+      pad.ox = clamp(ptrX(e), STICK_R + 10, VW / 2);
+      pad.oy = clamp(ptrY(e), STICK_R + 10, VH - STICK_R - 10);
       moveStick(e);
       try {
         canvas.setPointerCapture(e.pointerId);
