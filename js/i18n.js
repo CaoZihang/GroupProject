@@ -7,7 +7,7 @@
 let LANG = "en";
 const TXT = {
   en: {
-    docTitle: "Greedy Slime · Rules Prototype",
+    docTitle: "Greedy Slime",
     gameName: "Greedy Slime",
     langSwitch: "中文",
     // 对局界面
@@ -118,7 +118,7 @@ const TXT = {
     dFleeHow: "Stay away from bigger slimes (red ring)",
   },
   zh: {
-    docTitle: "贪吃黏菌 · 规则原型",
+    docTitle: "贪吃黏菌",
     gameName: "贪吃黏菌",
     langSwitch: "English",
     rank: "排名",
