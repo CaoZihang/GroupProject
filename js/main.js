@@ -47,7 +47,8 @@ const me = () => meSlime(W);
 let touchMode = window.matchMedia("(pointer: coarse)").matches;
 const pad = { id: null, ox: 0, oy: 0, dx: 0, dy: 0 }; // dx、dy：摇杆方向，-1 ~ 1
 const STICK_R = 56; // 摇杆半径（像素）
-const STICK_REACH = 0.12; // 摇杆推到底时，黏菌的目标点在身前这么远（推得轻就走得慢）
+const STICK_DEAD = 0.15; // 摇杆死区：推杆量不超过它算没推
+const STICK_REACH = 0.25; // 推杆时黏菌的目标点在身前这么远：足够远，速度不受"离指针越近越慢"限制，始终匀速
 const NO_PTR = { x: 0, y: 0, has: false }; // 触屏时不画鼠标指针
 const stickEl = $("stick"),
   stickKnob = $("stickKnob");
@@ -587,10 +588,15 @@ function frame(now) {
     const p = me();
     if (!p.dead) {
       if (pad.id !== null) {
-        // 摇杆：往哪推就往哪走；只推一点就走得慢
-        const k = Math.hypot(pad.dx, pad.dy) > 0.15 ? STICK_REACH : 0;
-        p.aimX = p.x + pad.dx * k;
-        p.aimY = p.y + pad.dy * k;
+        // 摇杆：往哪推就往哪走，匀速；推杆量在死区里算没推
+        const m = Math.hypot(pad.dx, pad.dy);
+        if (m > STICK_DEAD) {
+          p.aimX = p.x + (pad.dx / m) * STICK_REACH;
+          p.aimY = p.y + (pad.dy / m) * STICK_REACH;
+        } else {
+          p.aimX = p.x;
+          p.aimY = p.y;
+        }
       } else if (touchMode) {
         p.aimX = p.x; // 松手：停下
         p.aimY = p.y;

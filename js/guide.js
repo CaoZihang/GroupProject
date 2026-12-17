@@ -116,14 +116,17 @@ function demoNearestCrumb(pile, s) {
   return best;
 }
 
-/** 触屏版演示：摇杆往黏菌要去的方向推（和游戏里一样：推得越远走得越快） */
-function demoPad(p) {
+/** 触屏版演示：摇杆往黏菌要去的方向推（和游戏里一样：推到头匀速走，不走就松手） */
+function demoPad(p, moving) {
   const dx = p.aimX - p.x,
     dy = p.aimY - p.y,
-    d = Math.hypot(dx, dy) || 1,
-    k = Math.min(1, d / STICK_REACH);
-  DEMO.padX = (dx / d) * k;
-  DEMO.padY = (dy / d) * k;
+    d = Math.hypot(dx, dy);
+  if (!moving || d < 0.02) {
+    DEMO.padX = DEMO.padY = 0;
+    return;
+  }
+  DEMO.padX = dx / d;
+  DEMO.padY = dy / d;
 }
 
 /** 开一局专门用来演示的世界 */
@@ -227,7 +230,7 @@ function demoTick(dt) {
     for (const s of w.slimes) updateBody(s, dt);
     DEMO.mouse.x = CX + p.aimX * RP;
     DEMO.mouse.y = CY + p.aimY * RP;
-    demoPad(p);
+    demoPad(p, false);
     return;
   }
 
@@ -309,7 +312,7 @@ function demoTick(dt) {
     p.aimX = p.x + (ax / l2) * 0.5;
     p.aimY = p.y + (ay / l2) * 0.5;
   }
-  demoPad(p);
+  demoPad(p, true);
 
   // 小的那只：玩家靠近了才慢慢躲（指针离得近，所以走得慢）
   const dp = Math.hypot(prey.x - p.x, prey.y - p.y) || 1;
